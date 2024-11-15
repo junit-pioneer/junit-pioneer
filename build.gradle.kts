@@ -48,6 +48,7 @@ val junitVersion : String by project
 val jacksonVersion: String = "3.1.2"
 val assertjVersion: String = "3.27.7"
 val jimfsVersion: String = "1.3.0"
+val jakartaValidationVersion: String = "3.1.0"
 
 dependencies {
 	implementation(platform("org.junit:junit-bom:$junitVersion"))
@@ -56,6 +57,7 @@ dependencies {
 	implementation("org.junit.jupiter:junit-jupiter-params")
 	implementation("org.junit.platform:junit-platform-launcher")
 	compileOnly("tools.jackson.core:jackson-databind:$jacksonVersion")
+	implementation("jakarta.validation:jakarta.validation-api:$jakartaValidationVersion")
 
 	testImplementation("org.junit.jupiter:junit-jupiter-engine")
 	testImplementation("org.junit.platform:junit-platform-testkit")
