@@ -57,11 +57,12 @@ dependencies {
 	implementation("org.junit.jupiter:junit-jupiter-params")
 	implementation("org.junit.platform:junit-platform-launcher")
 	compileOnly("tools.jackson.core:jackson-databind:$jacksonVersion")
-	implementation("jakarta.validation:jakarta.validation-api:$jakartaValidationVersion")
+	compileOnly("jakarta.validation:jakarta.validation-api:$jakartaValidationVersion")
 
 	testImplementation("org.junit.jupiter:junit-jupiter-engine")
 	testImplementation("org.junit.platform:junit-platform-testkit")
 	testImplementation("tools.jackson.core:jackson-databind:$jacksonVersion")
+	testImplementation("jakarta.validation:jakarta.validation-api:$jakartaValidationVersion")
 
 	testImplementation("org.assertj:assertj-core:$assertjVersion")
 	testImplementation("org.mockito:mockito-core:5.23.0")
