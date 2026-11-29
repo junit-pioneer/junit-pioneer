@@ -32,7 +32,12 @@ class PathDeleter extends SimpleFileVisitor<Path> {
 
 	@Override
 	public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
-		restoreOwnerPermissions(dir);
+		try {
+			restoreOwnerPermissions(dir);
+		}
+		catch (IOException ignored) {
+			// An accessible directory may be deletable even if its owner permissions cannot be changed.
+		}
 		return FileVisitResult.CONTINUE;
 	}
 

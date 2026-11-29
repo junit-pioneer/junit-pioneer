@@ -12,16 +12,41 @@ package org.junitpioneer.jupiter.resource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 
 class PathDeleterPermissionsTests {
+
+	@Test
+	void continuesVisitingWhenChangingPermissionsIsDenied(@TempDir Path dir) throws Exception {
+		PosixFileAttributeView view = mock(PosixFileAttributeView.class);
+		PosixFileAttributes attributes = mock(PosixFileAttributes.class);
+		when(view.readAttributes()).thenReturn(attributes);
+		when(attributes.permissions()).thenReturn(PosixFilePermissions.fromString("r-xr-xr-x"));
+		Mockito
+				.doThrow(new AccessDeniedException("directory"))
+				.when(view)
+				.setPermissions(PosixFilePermissions.fromString("rwxr-xr-x"));
+		try (MockedStatic<Files> files = Mockito.mockStatic(Files.class, Mockito.CALLS_REAL_METHODS)) {
+			files.when(() -> Files.getFileAttributeView(dir, PosixFileAttributeView.class)).thenReturn(view);
+			assertThat(PathDeleter.INSTANCE.preVisitDirectory(dir, mock(BasicFileAttributes.class)))
+					.isEqualTo(FileVisitResult.CONTINUE);
+		}
+	}
 
 	@Test
 	void deletesDirectoriesWithoutOwnerPermissions(@TempDir Path tempDir) throws Exception {
