@@ -17,12 +17,16 @@ import static org.junitpioneer.testkit.assertion.PioneerAssert.assertThat;
 
 import java.io.IOException;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junitpioneer.testkit.ExecutionResults;
 import org.junitpioneer.testkit.PioneerTestKit;
 
@@ -133,6 +137,30 @@ class DisableIfTestFailsTests {
 		assertThat(results).hasNumberOfStartedTests(3).hasNumberOfSucceededTests(3);
 	}
 
+	@ParameterizedTest
+	@ValueSource(classes = { SetupFailsTestCase.class, TeardownFailsTestCase.class, UnmatchedSetupFailureTestCase.class,
+			IgnoredTeardownAssertionTestCase.class })
+	void lifecycleFailureLeavesRemainingTestsEnabled(Class<?> testCase) {
+		ExecutionResults results = PioneerTestKit.executeTestClass(testCase);
+
+		assertThat(results).hasNumberOfFailedTests(2).hasNumberOfSkippedTests(0);
+	}
+
+	@ParameterizedTest
+	@ValueSource(classes = { DisableOnSetupFailureTestCase.class, DisableOnTeardownFailureTestCase.class })
+	void configuredLifecycleFailureDisablesRemainingTests(Class<?> testCase) {
+		ExecutionResults results = PioneerTestKit.executeTestClass(testCase);
+
+		assertThat(results).hasNumberOfFailedTests(1).hasNumberOfSkippedTests(1);
+	}
+
+	@Test
+	void abortedSetupLeavesRemainingTestsEnabled() {
+		ExecutionResults results = PioneerTestKit.executeTestClass(AbortedSetupTestCase.class);
+
+		assertThat(results).hasNumberOfAbortedTests(2).hasNumberOfSkippedTests(0);
+	}
+
 	// TEST CASES -------------------------------------------------------------------
 
 	// The tests that run the following classes assert the extension works by counting the number of
@@ -140,6 +168,77 @@ class DisableIfTestFailsTests {
 	// (If they're executed in parallel, all tests might already have passed the condition evaluation
 	// extension point before the first test fails and so none would be disabled.)
 	// The `@TestMethodOrder(MethodOrderer.OrderAnnotation.class)` creates this consecutive execution.
+
+	@Execution(SAME_THREAD)
+	abstract static class TwoTests {
+
+		@Test
+		void first() {
+		}
+
+		@Test
+		void second() {
+		}
+
+	}
+
+	@DisableIfTestFails
+	static class SetupFailsTestCase extends TwoTests {
+
+		@BeforeEach
+		void setup() throws IOException {
+			throw new IOException();
+		}
+
+	}
+
+	@DisableIfTestFails(onLifecycleMethod = true)
+	static class DisableOnSetupFailureTestCase extends SetupFailsTestCase {
+	}
+
+	@DisableIfTestFails
+	static class TeardownFailsTestCase extends TwoTests {
+
+		@AfterEach
+		void teardown() {
+			fail("teardown failed");
+		}
+
+	}
+
+	@DisableIfTestFails(onLifecycleMethod = true)
+	static class DisableOnTeardownFailureTestCase extends TeardownFailsTestCase {
+	}
+
+	@DisableIfTestFails(onLifecycleMethod = true, with = IOException.class)
+	static class UnmatchedSetupFailureTestCase extends TwoTests {
+
+		@BeforeEach
+		void setup() {
+			throw new IllegalStateException();
+		}
+
+	}
+
+	@DisableIfTestFails(onLifecycleMethod = true, onAssertion = false)
+	static class IgnoredTeardownAssertionTestCase extends TwoTests {
+
+		@AfterEach
+		void teardown() {
+			fail("teardown failed");
+		}
+
+	}
+
+	@DisableIfTestFails(onLifecycleMethod = true)
+	static class AbortedSetupTestCase extends TwoTests {
+
+		@BeforeEach
+		void setup() {
+			abort();
+		}
+
+	}
 
 	@DisableIfTestFails
 	@TestMethodOrder(MethodOrderer.OrderAnnotation.class)

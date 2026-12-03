@@ -23,15 +23,17 @@ import org.junit.jupiter.api.extension.ConditionEvaluationResult;
 import org.junit.jupiter.api.extension.ExecutionCondition;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ExtensionContext.Namespace;
+import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.platform.commons.support.AnnotationSupport;
 import org.opentest4j.TestAbortedException;
 
-class DisableIfTestFailsExtension implements TestExecutionExceptionHandler, ExecutionCondition {
+class DisableIfTestFailsExtension
+		implements TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler, ExecutionCondition {
 
 	/*
 	 * Basic approach:
-	 *  - in `handleTestExecutionException`: if it needs to deactivate other tests, add that info to the store
+	 *  - in the exception handlers: if it needs to deactivate other tests, add that info to the store
 	 *  - in `evaluateExecutionCondition`: check store for that information
 	 *
 	 * Because the test method that failed and the ones that need to be disabled are different methods,
@@ -58,12 +60,29 @@ class DisableIfTestFailsExtension implements TestExecutionExceptionHandler, Exec
 
 	@Override
 	public void handleTestExecutionException(ExtensionContext context, Throwable throwable) throws Throwable {
+		handleFailure(context, throwable, false);
+	}
+
+	@Override
+	public void handleBeforeEachMethodExecutionException(ExtensionContext context, Throwable throwable)
+			throws Throwable {
+		handleFailure(context, throwable, true);
+	}
+
+	@Override
+	public void handleAfterEachMethodExecutionException(ExtensionContext context, Throwable throwable)
+			throws Throwable {
+		handleFailure(context, throwable, true);
+	}
+
+	private static void handleFailure(ExtensionContext context, Throwable throwable, boolean lifecycleMethod)
+			throws Throwable {
 		// we assume `context` belongs to a test method, so in order to associate annotations with the
 		// correct extension context (i.e. the one belonging to the test class), get the parent
 		// (which should hence always exist!)
 		ExtensionContext testClassContext = context.getParent().orElseThrow(IllegalStateException::new);
 		findConfigurations(testClassContext)
-				.filter(configuration -> configuration.shouldDisable(throwable))
+				.filter(configuration -> configuration.shouldDisable(throwable, lifecycleMethod))
 				.forEach(
 					configuration -> configuration.context().getStore(NAMESPACE).put(DISABLED_KEY, DISABLED_VALUE));
 		throw throwable;
@@ -103,7 +122,9 @@ class DisableIfTestFailsExtension implements TestExecutionExceptionHandler, Exec
 				.flatMap(exceptions -> exceptions.length == 0 ? Stream.of(Throwable.class) : Arrays.stream(exceptions))
 				.collect(toSet());
 		boolean disableOnAssertions = annotations.stream().anyMatch(DisableIfTestFails::onAssertion);
-		Configuration onClassConfig = new Configuration(context, onClassExceptions, disableOnAssertions);
+		boolean disableOnLifecycleMethods = annotations.stream().anyMatch(DisableIfTestFails::onLifecycleMethod);
+		Configuration onClassConfig = new Configuration(context, onClassExceptions, disableOnAssertions,
+			disableOnLifecycleMethods);
 
 		return Stream.of(onClassConfig);
 	}
@@ -127,17 +148,21 @@ class DisableIfTestFailsExtension implements TestExecutionExceptionHandler, Exec
 		private final ExtensionContext context;
 		private final Set<Class<? extends Throwable>> disableOnExceptions;
 		private final boolean disableOnAssertions;
+		private final boolean disableOnLifecycleMethods;
 
 		public Configuration(ExtensionContext context, Set<Class<? extends Throwable>> disableOnExceptions,
-				boolean disableOnAssertions) {
+				boolean disableOnAssertions, boolean disableOnLifecycleMethods) {
 			this.context = context;
 			this.disableOnExceptions = disableOnExceptions;
 			if (disableOnExceptions.isEmpty())
 				throw new IllegalArgumentException("List of exceptions to disable on must not be empty.");
 			this.disableOnAssertions = disableOnAssertions;
+			this.disableOnLifecycleMethods = disableOnLifecycleMethods;
 		}
 
-		public boolean shouldDisable(Throwable exception) {
+		public boolean shouldDisable(Throwable exception, boolean lifecycleMethod) {
+			if (lifecycleMethod && !disableOnLifecycleMethods)
+				return false;
 			// don't disable on failed assumptions
 			if (exception instanceof TestAbortedException)
 				return false;

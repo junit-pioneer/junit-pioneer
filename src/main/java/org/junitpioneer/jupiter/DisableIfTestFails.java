@@ -22,15 +22,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * Disables all remaining tests in a container if one of them failed.
  *
  * <p>By default, all exceptions (including assertions, but exempting failed assumptions) will lead to
- * disabling the remaining tests. To configure this in more detail, see {@link #with()} and
- * {@link #onAssertion()}.</p>
+ * disabling the remaining tests when thrown by a test method. See {@link #with()} and
+ * {@link #onAssertion()} to configure the exceptions that will disable tests. To include failures
+ * in {@code @BeforeEach} and {@code @AfterEach} methods, see {@link #onLifecycleMethod()}.</p>
  *
  * <p>This annotation can be (meta-)present on classes that contain a nested class. In that case, a
  * failing test in the outer class will disable the nested class (if it runs later) and vice versa.</p>
  *
  * <p>This annotation can be (meta-)present on a class and/or its super types (classes or interfaces).
- * In that case, the exception types given to {@link #with()} are merged and {@link #onAssertion()}
- * is or'ed.</p>
+ * In that case, the exception types given to {@link #with()} are merged. Each of the flags
+ * {@link #onAssertion()} and {@link #onLifecycleMethod()} is enabled if any annotation enables it.</p>
  *
  * <p>But if a test fails in a specific class, only other tests in the corresponding container will
  * be disabled. That means if...</p>
@@ -43,6 +44,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  *
  * ... then, only remaining tests in {@code SpecificTests} are disabled and other implementations
  * of {@code Tests} remain unaffected, i.e. their tests are not disabled.
+ *
+ * @see <a href="https://junit-pioneer.org/docs/disable-if-test-fails/">Disable Tests if Others Fail</a>
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
@@ -67,5 +70,12 @@ public @interface DisableIfTestFails {
 	 * that's how the container will behave.</p>
 	 */
 	boolean onAssertion() default true;
+
+	/**
+	 * Set to {@code true} to also disable remaining tests when a {@code @BeforeEach} or
+	 * {@code @AfterEach} method fails. The same {@link #with()} and {@link #onAssertion()}
+	 * settings apply, and failed assumptions are ignored.
+	 */
+	boolean onLifecycleMethod() default false;
 
 }

@@ -46,12 +46,19 @@ include::{demo}[tag=disable_if_test_with_given_exception]
 The test `test2` fails, but because the `with` attribute doesn't include its exception's type `InterruptedException`, tests will continue to be executed.
 Then `test3` fails with the configured exception and so `test4` is disabled.
 
+== Disabling on setup and teardown failures
+
+By default, failures in `@BeforeEach` and `@AfterEach` methods leave the remaining tests enabled.
+Set `@DisableIfTestFails(onLifecycleMethod = true)` to include failures in these methods.
+The same `with` and `onAssertion` settings apply, and failed assumptions still leave the remaining tests enabled.
+
 == Inheritance
 
 The annotation can be applied to classes and interfaces that have further implementations, which means any specific test class might inherit/implement from multiple types that have `@DisableIfTestFails` annotations.
 In that case, the extension disables the maximum number of tests:
 
 * the exception types given to `with` are merged, i.e. tests are disabled if a test fails with _any_ of the configured exceptions
+* failures in `@BeforeEach` or `@AfterEach` methods are included if any annotation enables `onLifecycleMethod`
 * `onAssertion` is or'ed, i.e. only if _all_ are configured to keep executing on a failed assertion, will that happen
 
 But if a test fails in a specific class, only other tests in the same class will be disabled.
