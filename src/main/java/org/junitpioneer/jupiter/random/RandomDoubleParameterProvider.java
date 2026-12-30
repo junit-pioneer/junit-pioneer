@@ -10,7 +10,12 @@
 
 package org.junitpioneer.jupiter.random;
 
+import static java.lang.String.format;
+
 import java.util.List;
+
+import org.junit.jupiter.api.extension.ParameterResolutionException;
+import org.junitpioneer.internal.PioneerRandomUtils;
 
 public class RandomDoubleParameterProvider extends RandomBoundedParameterProvider<Double> {
 
@@ -30,9 +35,21 @@ public class RandomDoubleParameterProvider extends RandomBoundedParameterProvide
 
 	@Override
 	public Double provideRandomNumber(Long min, Long max) {
+		// large limits might have to be rounded, which must not extend the range
+		double inclusiveMin = min;
+		if (PioneerRandomUtils.compare(inclusiveMin, min) < 0) {
+			inclusiveMin = Math.nextUp(inclusiveMin);
+		}
 		double inclusiveMax = max;
+		if (PioneerRandomUtils.compare(inclusiveMax, max) > 0) {
+			inclusiveMax = Math.nextDown(inclusiveMax);
+		}
+		if (inclusiveMax < inclusiveMin) {
+			throw new ParameterResolutionException(
+				format("There is no double that is at least %d and at most %d.", min, max));
+		}
 		// the bound is exclusive, and rounding must not lead to larger values
-		return Math.min(inclusiveMax, random.nextDouble(min, Math.nextUp(inclusiveMax)));
+		return Math.min(inclusiveMax, random.nextDouble(inclusiveMin, Math.nextUp(inclusiveMax)));
 	}
 
 }

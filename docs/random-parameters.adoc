@@ -77,6 +77,9 @@ The full list of types and validation annotations they support out-of-the-box:
 | `@Size`
 |===
 
+If there are no constraints, a `char` is a lowercase letter (a-z), but constraints can also allow other characters.
+If a constraint is repeated, all of them apply.
+
 == `String` generation
 
 By default, Pioneer will generate a `String` between 3 and 10 characters.

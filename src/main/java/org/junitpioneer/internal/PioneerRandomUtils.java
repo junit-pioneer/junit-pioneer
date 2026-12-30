@@ -10,6 +10,7 @@
 
 package org.junitpioneer.internal;
 
+import java.math.BigDecimal;
 import java.util.random.RandomGenerator;
 
 /**
@@ -30,6 +31,13 @@ public class PioneerRandomUtils {
 		}
 		// max + 1 would overflow, so the range is shifted instead
 		return min > Long.MIN_VALUE ? rng.nextLong(min - 1, max) + 1 : rng.nextLong();
+	}
+
+	/**
+	 * Compares the exact values, unlike the comparison operators, which round the {@code long} first.
+	 */
+	public static int compare(double floatingPoint, long number) {
+		return new BigDecimal(floatingPoint).compareTo(BigDecimal.valueOf(number));
 	}
 
 	public static String randomAlphanumericCharacter(RandomGenerator rng) {

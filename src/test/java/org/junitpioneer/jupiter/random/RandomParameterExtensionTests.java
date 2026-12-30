@@ -302,6 +302,57 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should use the strictest limit if @Min or @Max are repeated")
+	void usesStrictestLimits() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "repeatedLimits", int.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should generate characters outside of the default range if constrained")
+	void generatesOtherCharacters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "otherCharacters", char.class,
+					char.class, char.class);
+
+		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
+	}
+
+	@Test
+	@DisplayName("should fail if no value of the type can satisfy the limit")
+	void failsForLimitOutsideOfType() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "tooLargeForByte", byte.class);
+
+		assertThat(results)
+				.hasSingleFailedTest()
+				.withExceptionInstanceOf(ParameterResolutionException.class)
+				.hasMessageContaining("Invalid range");
+	}
+
+	@Test
+	@DisplayName("should allow limits that are wider than the range of the type")
+	void allowsLimitsWiderThanType() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "widerThanByte", byte.class,
+					byte.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not exceed the limits when they have to be rounded for floating-point numbers")
+	void roundingRespectsLimits() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "roundedLimits", float.class,
+					float.class, double.class, double.class);
+
+		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -437,6 +488,42 @@ public class RandomParameterExtensionTests {
 		void bigInteger(@Random BigInteger number, @Random @Min(5) @Max(5) BigInteger five) {
 			Assertions.assertThat(number).isNotNull();
 			Assertions.assertThat(five).isEqualTo(5);
+		}
+
+		@Test
+		void repeatedLimits(@Random @Min(5) @Min(10) @Max(10) @Max(20) int i) {
+			Assertions.assertThat(i).isEqualTo(10);
+		}
+
+		@RepeatedTest(50)
+		void otherCharacters(@Random @Min('A') @Max('Z') char upperCase, @Random @Max('Z') char onlyMax,
+				@Random @Min('~') char onlyMin) {
+			Assertions.assertThat(upperCase).isBetween('A', 'Z');
+			Assertions.assertThat(onlyMax).isLessThanOrEqualTo('Z');
+			Assertions.assertThat(onlyMin).isGreaterThanOrEqualTo('~');
+		}
+
+		@Test
+		void tooLargeForByte(@Random @Min(128) byte b) {
+			// always fails
+		}
+
+		@Test
+		void widerThanByte(@Random @Min(127) @Max(1000) byte max, @Random @Min(-1000) @Max(-128) byte min) {
+			Assertions.assertThat(max).isEqualTo(Byte.MAX_VALUE);
+			Assertions.assertThat(min).isEqualTo(Byte.MIN_VALUE);
+		}
+
+		// the odd limits can't be represented by the type and would be rounded to a number outside of the range
+		@RepeatedTest(50)
+		void roundedLimits(@Random @Min(16777218) @Max(16777219) float floatMax,
+				@Random @Min(16777217) @Max(16777218) float floatMin,
+				@Random @Min(9007199254740994L) @Max(9007199254740995L) double doubleMax,
+				@Random @Min(9007199254740993L) @Max(9007199254740994L) double doubleMin) {
+			Assertions.assertThat(floatMax).isEqualTo(16777218f);
+			Assertions.assertThat(floatMin).isEqualTo(16777218f);
+			Assertions.assertThat(doubleMax).isEqualTo(9007199254740994d);
+			Assertions.assertThat(doubleMin).isEqualTo(9007199254740994d);
 		}
 
 		@Test

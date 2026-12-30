@@ -14,9 +14,12 @@ import static java.lang.String.format;
 import static org.junit.platform.commons.support.AnnotationSupport.findAnnotation;
 import static org.junit.platform.commons.support.AnnotationSupport.findRepeatableAnnotations;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Parameter;
-import java.util.function.Predicate;
+import java.util.Optional;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junitpioneer.internal.PioneerPreconditions;
@@ -32,14 +35,33 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 
 	private final Long defaultMinValue;
 	private final Long defaultMaxValue;
+	private final Long typeMinValue;
+	private final Long typeMaxValue;
 
 	/**
+	 * Use this if the default range contains all values that the type supports.
+	 *
 	 * @param defaultMinValue the smallest value if there are no constraints (inclusive)
 	 * @param defaultMaxValue the largest value if there are no constraints (inclusive)
 	 */
 	public RandomBoundedParameterProvider(Long defaultMinValue, Long defaultMaxValue) {
+		this(defaultMinValue, defaultMaxValue, defaultMinValue, defaultMaxValue);
+	}
+
+	/**
+	 * Use this if constraints can allow values outside of the default range.
+	 *
+	 * @param defaultMinValue the smallest value if there are no constraints (inclusive)
+	 * @param defaultMaxValue the largest value if there are no constraints (inclusive)
+	 * @param typeMinValue the smallest value that the type supports (inclusive)
+	 * @param typeMaxValue the largest value that the type supports (inclusive)
+	 */
+	public RandomBoundedParameterProvider(Long defaultMinValue, Long defaultMaxValue, Long typeMinValue,
+			Long typeMaxValue) {
 		this.defaultMinValue = defaultMinValue;
 		this.defaultMaxValue = defaultMaxValue;
+		this.typeMinValue = typeMinValue;
+		this.typeMaxValue = typeMaxValue;
 	}
 
 	@Override
@@ -48,28 +70,17 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 		var max = defaultMaxValue;
 		var excludeZero = false;
 		if (IS_JAKARTA_VALIDATION_PRESENT) {
-			min = findRepeatableAnnotations(parameter, Min.class)
-					.stream()
-					.map(Min::value)
-					.filter(withinRange())
-					.reduce(Math::min)
-					.or(() -> findRepeatableAnnotations(field, Min.class)
-							.stream()
-							.map(Min::value)
-							.filter(withinRange())
-							.reduce(Math::min))
-					.orElse(defaultMinValue);
-			max = findRepeatableAnnotations(parameter, Max.class)
-					.stream()
-					.map(Max::value)
-					.filter(withinRange())
-					.reduce(Math::max)
-					.or(() -> findRepeatableAnnotations(field, Max.class)
-							.stream()
-							.map(Max::value)
-							.filter(withinRange())
-							.reduce(Math::max))
-					.orElse(defaultMaxValue);
+			var minLimit = findStrictestLimit(parameter, field, Min.class, Min::value, Math::max);
+			var maxLimit = findStrictestLimit(parameter, field, Max.class, Max::value, Math::min);
+			min = Math.max(minLimit.orElse(defaultMinValue), typeMinValue);
+			max = Math.min(maxLimit.orElse(defaultMaxValue), typeMaxValue);
+			// a single limit can be outside of the default range, but the type might still have matching values
+			if (minLimit.isEmpty() && max < min) {
+				min = typeMinValue;
+			}
+			if (maxLimit.isEmpty() && max < min) {
+				max = typeMaxValue;
+			}
 			var positive = findAnnotation(parameter, Positive.class).or(() -> findAnnotation(field, Positive.class));
 			var positiveOrZero = findAnnotation(parameter, PositiveOrZero.class)
 					.or(() -> findAnnotation(field, PositiveOrZero.class));
@@ -107,8 +118,16 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 		return number;
 	}
 
-	private Predicate<? super Long> withinRange() {
-		return number -> number >= defaultMinValue && number <= defaultMaxValue;
+	/**
+	 * Annotations on the parameter take precedence over annotations on the field.
+	 */
+	private static <A extends Annotation> Optional<Long> findStrictestLimit(Parameter parameter, Field field,
+			Class<A> annotationType, Function<A, Long> value, BinaryOperator<Long> stricter) {
+		return findRepeatableAnnotations(parameter, annotationType)
+				.stream()
+				.map(value)
+				.reduce(stricter)
+				.or(() -> findRepeatableAnnotations(field, annotationType).stream().map(value).reduce(stricter));
 	}
 
 	/**

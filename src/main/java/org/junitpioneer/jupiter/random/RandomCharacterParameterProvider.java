@@ -17,7 +17,7 @@ import org.junitpioneer.internal.PioneerRandomUtils;
 public class RandomCharacterParameterProvider extends RandomBoundedParameterProvider<Character> {
 
 	public RandomCharacterParameterProvider() {
-		super((long) 'a', (long) 'z');
+		super((long) 'a', (long) 'z', (long) Character.MIN_VALUE, (long) Character.MAX_VALUE);
 	}
 
 	@Override
