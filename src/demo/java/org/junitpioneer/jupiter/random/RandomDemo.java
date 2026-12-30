@@ -37,6 +37,29 @@ public class RandomDemo {
 	}
 	//end::random_with_setter[]
 
+	//tag::random_with_seed[]
+	@Random.Seed(8123)
+	static class EmployeeServiceTests {
+
+		@Test
+		void raiseTest(@Random Employee employee, @Random int amount) {
+			// ... the seeds of both parameters are derived from 8123
+		}
+
+		@Test
+		@Random.Seed(42)
+		void promoteTest(@Random Employee employee) {
+			// ... the seed of the parameter is derived from 42
+		}
+
+		@Test
+		void retireTest(@Random(seed = 11) Employee employee) {
+			// ... the seed of the parameter is exactly 11
+		}
+
+	}
+	//end::random_with_seed[]
+
 	static class DataUtils {
 
 		static Employee createNewEmployee() {

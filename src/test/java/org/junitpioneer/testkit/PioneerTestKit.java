@@ -31,6 +31,22 @@ public class PioneerTestKit {
 	}
 
 	/**
+	 * Returns the execution results of the given test class with the given configuration parameters.
+	 *
+	 * @param configurationParameters Additional configuration parameters
+	 * @param testClass Name of the test class
+	 * @return The execution results
+	 */
+	public static ExecutionResults executeTestClassWithConfigurationParameters(
+			Map<String, String> configurationParameters, Class<?> testClass) {
+		return ExecutionResults
+				.builder()
+				.addConfigurationParameters(configurationParameters)
+				.selectTestClass(testClass)
+				.execute();
+	}
+
+	/**
 	 * Returns the execution results of the given test classes.
 	 *
 	 * @param testClasses The collection of test class instances

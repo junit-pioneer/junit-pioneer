@@ -27,14 +27,15 @@ import java.util.ServiceLoader;
 
 import org.junit.jupiter.api.extension.ExtensionConfigurationException;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junitpioneer.internal.FieldFinder;
 
-class RandomParameterExtension implements ParameterResolver {
-
-	private List<RandomParameterProvider> providers;
+class RandomParameterExtension
+		implements ParameterResolver, TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler {
 
 	@Override
 	public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
@@ -45,7 +46,7 @@ class RandomParameterExtension implements ParameterResolver {
 	@Override
 	public Object resolveParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
 			throws ParameterResolutionException {
-		this.providers = ServiceLoader
+		List<RandomParameterProvider> providers = ServiceLoader
 				.load(RandomParameterProvider.class)
 				.stream()
 				.map(ServiceLoader.Provider::get)
@@ -54,19 +55,51 @@ class RandomParameterExtension implements ParameterResolver {
 		if (randomAnnotation.isEmpty()) {
 			throw new ExtensionConfigurationException("No @Random found on parameter");
 		}
-		var random = new Random(randomAnnotation.get().seed()); //NOSONAR should only be used for testing
-		this.providers.forEach(provider -> provider.init(random, parameterContext, extensionContext));
-		return instantiate(parameterContext.getParameter());
+		var random = new Random(
+			RandomSeedResolver.resolveSeed(randomAnnotation.get(), parameterContext, extensionContext)); //NOSONAR should only be used for testing
+		providers.forEach(provider -> provider.init(random, parameterContext, extensionContext));
+		return instantiate(providers, parameterContext.getParameter(), null);
 	}
 
-	private Object instantiate(Parameter parameter) {
-		return instantiateComplexType(parameter, null);
+	@Override
+	public void handleTestExecutionException(ExtensionContext context, Throwable throwable) throws Throwable {
+		RandomSeedResolver.addGeneratedSeed(context, throwable);
+		throw throwable;
 	}
 
-	private Object instantiateComplexType(Parameter parameter, Field correspondingField) {
+	@Override
+	public void handleBeforeAllMethodExecutionException(ExtensionContext context, Throwable throwable)
+			throws Throwable {
+		RandomSeedResolver.addGeneratedSeed(context, throwable);
+		throw throwable;
+	}
+
+	@Override
+	public void handleBeforeEachMethodExecutionException(ExtensionContext context, Throwable throwable)
+			throws Throwable {
+		RandomSeedResolver.addGeneratedSeed(context, throwable);
+		throw throwable;
+	}
+
+	@Override
+	public void handleAfterEachMethodExecutionException(ExtensionContext context, Throwable throwable)
+			throws Throwable {
+		RandomSeedResolver.addGeneratedSeed(context, throwable);
+		throw throwable;
+	}
+
+	@Override
+	public void handleAfterAllMethodExecutionException(ExtensionContext context, Throwable throwable) throws Throwable {
+		RandomSeedResolver.addGeneratedSeed(context, throwable);
+		throw throwable;
+	}
+
+	// the providers are passed as an argument because extension instances can be shared between parallel tests
+	private static Object instantiate(List<RandomParameterProvider> providers, Parameter parameter,
+			Field correspondingField) {
 		try {
-			if (isSupportedParameterType(parameter.getType())) {
-				return createRandomParameter(parameter, correspondingField);
+			if (isSupportedParameterType(providers, parameter.getType())) {
+				return createRandomParameter(providers, parameter, correspondingField);
 			}
 			var allArgsConstructor = findAllArgsConstructor(parameter.getType());
 			var noArgsConstructor = findNoArgsConstructor(parameter.getType());
@@ -79,7 +112,7 @@ class RandomParameterExtension implements ParameterResolver {
 						args[i] = null;
 					} else {
 						Field field = FieldFinder.getMatchingField(parameter.getType(), parameters[i], i);
-						args[i] = instantiateComplexType(parameters[i], field);
+						args[i] = instantiate(providers, parameters[i], field);
 					}
 				}
 				return allArgsConstructor.get().newInstance(args);
@@ -90,7 +123,7 @@ class RandomParameterExtension implements ParameterResolver {
 				for (Field field : fields) {
 					var setter = hasSetterMethod(field, parameter.getType());
 					var setterParam = setter.getParameters()[0];
-					var arg = instantiateComplexType(setterParam, field);
+					var arg = instantiate(providers, setterParam, field);
 					setter.invoke(result, arg);
 				}
 				return result;
@@ -126,11 +159,12 @@ class RandomParameterExtension implements ParameterResolver {
 		return name.substring(0, 1).toUpperCase() + name.substring(1);
 	}
 
-	private boolean isSupportedParameterType(Class<?> type) {
+	private static boolean isSupportedParameterType(List<RandomParameterProvider> providers, Class<?> type) {
 		return providers.stream().anyMatch(provider -> supportsParameterType(provider, type));
 	}
 
-	private Object createRandomParameter(Parameter parameter, Field correspondingField) {
+	private static Object createRandomParameter(List<RandomParameterProvider> providers, Parameter parameter,
+			Field correspondingField) {
 		return providers
 				.stream()
 				.filter(provider -> supportsParameterType(provider, parameter.getType()))
@@ -144,7 +178,7 @@ class RandomParameterExtension implements ParameterResolver {
 	/**
 	 * Enums are a special use-case: all enums can be injected via reflection so we don't need to check for inheritance.
 	 */
-	private boolean supportsParameterType(RandomParameterProvider provider, Class<?> type) {
+	private static boolean supportsParameterType(RandomParameterProvider provider, Class<?> type) {
 		return provider
 				.getSupportedParameterTypes()
 				.stream()

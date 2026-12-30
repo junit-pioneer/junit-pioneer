@@ -19,7 +19,7 @@ Not saying this is not a good approach, but why not use a utility instead?
 
 You can use `@Random` to inject mock data into your tests!
 
-`@Random` uses a https://en.wikipedia.org/wiki/Random_seed[seed], meaning stable, reproducible builds.
+By default, the values are different in each test run, but you can always <<Reproducible Values, reproduce them>>.
 With `@Random` you don't need to have a `DataUtils`.
 
 == How To Use
@@ -81,3 +81,31 @@ The full list of types and validation annotations they support out-of-the-box:
 
 By default, Pioneer will generate a `String` between 3 and 10 characters.
 It will use English alphanumerical characters (A-Z, a-z, 0-9).
+
+== Reproducible Values
+
+`@Random` generates all values from a https://en.wikipedia.org/wiki/Random_seed[seed].
+If you don't set a seed, Pioneer generates a new base seed for each test run.
+The seed of each parameter is derived from the base seed, the test, and the position of the parameter.
+This means that parameters with the same type get different values, and that a single base seed is enough to reproduce all of them, regardless of which tests are executed and in what order.
+
+If a base seed was generated, each test that uses it publishes it as a https://junit-pioneer.org/docs/report-entries[report entry] with the key `org.junitpioneer.jupiter.random.seed`.
+If the test fails, the base seed is also added to the exception as a suppressed exception, so you can find it in the stack trace.
+
+To reproduce the values, set the base seed in one of these ways:
+
+ - For the whole test run, set the `org.junitpioneer.jupiter.random.seed` https://docs.junit.org/current/overview.html#running-tests-config-params[configuration parameter].
+ - For a test class (including its nested classes) or a test method, use `@Random.Seed`.
+
+You can also use `@Random(seed = ...)` to set the seed of a single parameter.
+That seed is used as is, so parameters with the same type and seed get the same value.
+The value `0` means that no seed is set.
+
+[source,java,indent=0]
+----
+include::{demo-java}[tag=random_with_seed]
+----
+
+The most specific seed is used: first the parameter's, then the method's, then the class', then the enclosing classes', and finally the configuration parameter.
+
+NOTE: Renaming a test or changing its parameters changes the derived values, even if the base seed is the same.
