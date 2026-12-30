@@ -21,6 +21,17 @@ public class PioneerRandomUtils {
 		// private constructor to prevent instantiation of utility class
 	}
 
+	/**
+	 * Like {@link RandomGenerator#nextLong(long, long)} but {@code max} is inclusive.
+	 */
+	public static long nextLongInclusive(RandomGenerator rng, long min, long max) {
+		if (max < Long.MAX_VALUE) {
+			return rng.nextLong(min, max + 1);
+		}
+		// max + 1 would overflow, so the range is shifted instead
+		return min > Long.MIN_VALUE ? rng.nextLong(min - 1, max) + 1 : rng.nextLong();
+	}
+
 	public static String randomAlphanumericCharacter(RandomGenerator rng) {
 		var alphanumerics = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 		return String.valueOf(alphanumerics.charAt(rng.nextInt(0, alphanumerics.length())));

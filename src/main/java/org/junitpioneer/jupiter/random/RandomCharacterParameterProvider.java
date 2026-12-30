@@ -12,10 +12,12 @@ package org.junitpioneer.jupiter.random;
 
 import java.util.List;
 
+import org.junitpioneer.internal.PioneerRandomUtils;
+
 public class RandomCharacterParameterProvider extends RandomBoundedParameterProvider<Character> {
 
 	public RandomCharacterParameterProvider() {
-		super((long) 'a', (long) 'z' + 1);
+		super((long) 'a', (long) 'z');
 	}
 
 	@Override
@@ -25,7 +27,7 @@ public class RandomCharacterParameterProvider extends RandomBoundedParameterProv
 
 	@Override
 	public Character provideRandomNumber(Long min, Long max) {
-		return (char) random.nextLong(min, max);
+		return (char) PioneerRandomUtils.nextLongInclusive(random, min, max);
 	}
 
 }

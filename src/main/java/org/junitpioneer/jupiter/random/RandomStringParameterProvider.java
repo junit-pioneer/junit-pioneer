@@ -45,10 +45,10 @@ public class RandomStringParameterProvider extends RandomParameterProvider {
 				var size = sizeConstraint.get();
 				min = size.min();
 				// if the maximum is not set, very long strings would be generated
-				max = size.max() == Integer.MAX_VALUE ? Math.addExact(min, 10) : size.max() + 1; // Size.max is inclusive, but nextInt is exclusive
+				max = size.max() == Integer.MAX_VALUE ? Math.addExact(min, 10) : size.max();
 			}
 		}
-		int length = random.nextInt(min, max);
+		int length = random.nextInt(min, max + 1);
 		return IntStream
 				.range(0, length)
 				.mapToObj(ignored -> PioneerRandomUtils.randomAlphanumericCharacter(random))

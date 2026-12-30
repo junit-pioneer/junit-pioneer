@@ -59,7 +59,7 @@ So, if the `Employee` class from our earlier example looks like this:
 include::{demo-employee}[tag=employee]
 ----
 
-Then `@Random` will generate a number between 18 (inclusive) and 70 (exclusive).
+Then `@Random` will generate a number between 18 and 70 (both inclusive).
 
 The full list of types and validation annotations they support out-of-the-box:
 
@@ -80,6 +80,7 @@ The full list of types and validation annotations they support out-of-the-box:
 == `String` generation
 
 By default, Pioneer will generate a `String` between 3 and 10 characters.
+If only the `min` attribute of `@Size` is set, the `String` will be at most 10 characters longer than that.
 It will use English alphanumerical characters (A-Z, a-z, 0-9).
 
 == Reproducible Values

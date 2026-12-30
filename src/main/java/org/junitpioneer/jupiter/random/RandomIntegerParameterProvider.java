@@ -12,6 +12,8 @@ package org.junitpioneer.jupiter.random;
 
 import java.util.List;
 
+import org.junitpioneer.internal.PioneerRandomUtils;
+
 public class RandomIntegerParameterProvider extends RandomBoundedParameterProvider<Integer> {
 
 	public RandomIntegerParameterProvider() {
@@ -25,7 +27,7 @@ public class RandomIntegerParameterProvider extends RandomBoundedParameterProvid
 
 	@Override
 	public Integer provideRandomNumber(Long min, Long max) {
-		return random.nextInt(min.intValue(), max.intValue());
+		return (int) PioneerRandomUtils.nextLongInclusive(random, min, max);
 	}
 
 }

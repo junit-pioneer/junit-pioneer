@@ -24,14 +24,10 @@ public class RandomDoubleParameterProvider extends RandomBoundedParameterProvide
 	}
 
 	@Override
-	protected long toExclusiveBound(long inclusiveBound) {
-		// the bound itself is never generated but it's not possible to exceed it
-		return inclusiveBound;
-	}
-
-	@Override
 	public Double provideRandomNumber(Long min, Long max) {
-		return random.nextDouble(min, max);
+		double inclusiveMax = max;
+		// the bound is exclusive, and rounding must not lead to larger values
+		return Math.min(inclusiveMax, random.nextDouble(min, Math.nextUp(inclusiveMax)));
 	}
 
 }

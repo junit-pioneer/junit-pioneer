@@ -228,6 +228,26 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should be able to generate the maximum value of whole number types")
+	void generatesMaximumValues() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "maximumValues", byte.class,
+					short.class, int.class, long.class, BigDecimal.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should treat @Min and @Max as inclusive")
+	void minAndMaxAreInclusive() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "singleValue", int.class,
+					long.class, char.class, double.class, float.class, double.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -237,7 +257,7 @@ public class RandomParameterExtensionTests {
 
 		@Test
 		void primitive(@Random(seed = 11) @Min(100) @Max(101) int primitive) {
-			Assertions.assertThat(primitive).isEqualTo(100);
+			Assertions.assertThat(primitive).isBetween(100, 101);
 		}
 
 		@Test
@@ -248,14 +268,14 @@ public class RandomParameterExtensionTests {
 		@Test
 		void simpleType(@Random Simple simple) {
 			Assertions.assertThat(simple).usingRecursiveAssertion().hasNoNullFields();
-			Assertions.assertThat(simple.getI()).isBetween(1, 999);
+			Assertions.assertThat(simple.getI()).isBetween(1, 1000);
 			Assertions.assertThat(simple.isBool()).isFalse();
 		}
 
 		@Test
 		void complexType(@Random Complex complex) {
 			Assertions.assertThat(complex).usingRecursiveAssertion().hasNoNullFields();
-			Assertions.assertThat(complex.getSimple().getI()).isBetween(1, 999);
+			Assertions.assertThat(complex.getSimple().getI()).isBetween(1, 1000);
 			Assertions.assertThat(complex.getSimple().isBool()).isFalse();
 		}
 
@@ -311,10 +331,33 @@ public class RandomParameterExtensionTests {
 		}
 
 		@Test
+		void maximumValues(@Random @Min(Byte.MAX_VALUE) byte b, @Random @Min(Short.MAX_VALUE) short s,
+				@Random @Min(Integer.MAX_VALUE) int i, @Random @Min(Long.MAX_VALUE) long l,
+				@Random @Min(Long.MAX_VALUE) BigDecimal bd) {
+			Assertions.assertThat(b).isEqualTo(Byte.MAX_VALUE);
+			Assertions.assertThat(s).isEqualTo(Short.MAX_VALUE);
+			Assertions.assertThat(i).isEqualTo(Integer.MAX_VALUE);
+			Assertions.assertThat(l).isEqualTo(Long.MAX_VALUE);
+			Assertions.assertThat(bd).isEqualTo(BigDecimal.valueOf(Long.MAX_VALUE));
+		}
+
+		@Test
+		void singleValue(@Random @Min(5) @Max(5) int i, @Random @Min(-5) @Max(-5) long l,
+				@Random @Min('b') @Max('b') char c, @Random @Min(-5) @Max(-5) double d, @Random @Min(5) @Max(5) float f,
+				@Random @Min(0) @NegativeOrZero double zero) {
+			Assertions.assertThat(i).isEqualTo(5);
+			Assertions.assertThat(l).isEqualTo(-5L);
+			Assertions.assertThat(c).isEqualTo('b');
+			Assertions.assertThat(d).isEqualTo(-5.0);
+			Assertions.assertThat(f).isEqualTo(5.0f);
+			Assertions.assertThat(zero).isZero();
+		}
+
+		@Test
 		void staticFieldByIndex(@Random StaticFieldByIndex random) {
 			Assertions.assertThat(random.one).hasSize(20);
 			// not constrained, so the default length applies
-			Assertions.assertThat(random.two).hasSizeLessThan(10);
+			Assertions.assertThat(random.two).hasSizeBetween(3, 10);
 		}
 
 		@Test

@@ -13,6 +13,8 @@ package org.junitpioneer.jupiter.random;
 import java.math.BigDecimal;
 import java.util.List;
 
+import org.junitpioneer.internal.PioneerRandomUtils;
+
 public class RandomBigDecimalParameterProvider extends RandomBoundedParameterProvider<BigDecimal> {
 
 	public RandomBigDecimalParameterProvider() {
@@ -21,7 +23,7 @@ public class RandomBigDecimalParameterProvider extends RandomBoundedParameterPro
 
 	@Override
 	public BigDecimal provideRandomNumber(Long min, Long max) {
-		return BigDecimal.valueOf(random.nextLong(min, max));
+		return BigDecimal.valueOf(PioneerRandomUtils.nextLongInclusive(random, min, max));
 	}
 
 	@Override

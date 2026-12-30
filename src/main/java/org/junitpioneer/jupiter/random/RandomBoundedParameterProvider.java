@@ -33,6 +33,10 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 	private final Long defaultMinValue;
 	private final Long defaultMaxValue;
 
+	/**
+	 * @param defaultMinValue the smallest value if there are no constraints (inclusive)
+	 * @param defaultMaxValue the largest value if there are no constraints (inclusive)
+	 */
 	public RandomBoundedParameterProvider(Long defaultMinValue, Long defaultMaxValue) {
 		this.defaultMinValue = defaultMinValue;
 		this.defaultMaxValue = defaultMaxValue;
@@ -78,18 +82,17 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 			if (positiveOrZero.isPresent() && min < 0) {
 				min = 0L;
 			}
-			if (negative.isPresent() && max > 0) {
-				max = 0L;
+			if (negative.isPresent() && max >= 0) {
+				max = -1L;
 			}
 			if (negativeOrZero.isPresent() && max > 0) {
-				max = toExclusiveBound(0L);
+				max = 0L;
 			}
 			// has to be the last step because all constraints can change the range
-			if (max <= min) {
+			if (max < min) {
 				throw new ParameterResolutionException(format(
-					"Invalid range between @Max and @Min: no value can be at least %d and less than %d. "
-							+ "Note that @Min is inclusive and @Max is exclusive, "
-							+ "and that @Positive, @PositiveOrZero, @Negative, and @NegativeOrZero also limit the range.",
+					"Invalid range between @Max and @Min: no value can be at least %d and at most %d. "
+							+ "Note that @Positive, @PositiveOrZero, @Negative, and @NegativeOrZero also limit the range.",
 					min, max));
 			}
 
@@ -98,18 +101,16 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 	}
 
 	private Predicate<? super Long> withinRange() {
-		return number -> number >= defaultMinValue && number < defaultMaxValue;
+		return number -> number >= defaultMinValue && number <= defaultMaxValue;
 	}
 
 	/**
-	 * Converts an inclusive upper bound to the exclusive one that is passed to {@link #provideRandomNumber}.
-	 * The default implementation is for whole numbers. Fractional types have to override it, otherwise they could
-	 * exceed the inclusive bound.
+	 * Creates a random number in the given range.
+	 *
+	 * @param min the smallest allowed value (inclusive)
+	 * @param max the largest allowed value (inclusive)
+	 * @return a random number between {@code min} and {@code max}
 	 */
-	protected long toExclusiveBound(long inclusiveBound) {
-		return inclusiveBound + 1;
-	}
-
 	public abstract T provideRandomNumber(Long min, Long max);
 
 }

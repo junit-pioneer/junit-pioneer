@@ -24,14 +24,10 @@ public class RandomFloatParameterProvider extends RandomBoundedParameterProvider
 	}
 
 	@Override
-	protected long toExclusiveBound(long inclusiveBound) {
-		// the bound itself is never generated but it's not possible to exceed it
-		return inclusiveBound;
-	}
-
-	@Override
 	public Float provideRandomNumber(Long min, Long max) {
-		return random.nextFloat(min, max);
+		float inclusiveMax = max;
+		// the bound is exclusive, and rounding must not lead to larger values
+		return Math.min(inclusiveMax, random.nextFloat(min, Math.nextUp(inclusiveMax)));
 	}
 
 }
