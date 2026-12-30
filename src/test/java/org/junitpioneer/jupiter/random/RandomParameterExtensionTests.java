@@ -353,6 +353,34 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
 	}
 
+	@Test
+	@DisplayName("should not fail when the types of fields refer to each other")
+	void doesNotFailForCircularReference() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "circularReference", Author.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not fail when the types of fields refer to each other when using setters")
+	void doesNotFailForCircularReferenceWithSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "circularReferenceWithSetters",
+					Parent.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should instantiate all fields with the same type if they are not circular")
+	void instantiatesTypeMultipleTimes() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "sameTypeTwice", TwoSimples.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -524,6 +552,26 @@ public class RandomParameterExtensionTests {
 			Assertions.assertThat(floatMin).isEqualTo(16777218f);
 			Assertions.assertThat(doubleMax).isEqualTo(9007199254740994d);
 			Assertions.assertThat(doubleMin).isEqualTo(9007199254740994d);
+		}
+
+		@Test
+		void circularReference(@Random Author author) {
+			Assertions.assertThat(author.book).isNotNull();
+			Assertions.assertThat(author.book.title).isNotBlank();
+			Assertions.assertThat(author.book.author).isNull();
+		}
+
+		@Test
+		void circularReferenceWithSetters(@Random Parent parent) {
+			Assertions.assertThat(parent.child).isNotNull();
+			Assertions.assertThat(parent.child.name).isNotBlank();
+			Assertions.assertThat(parent.child.parent).isNull();
+		}
+
+		@Test
+		void sameTypeTwice(@Random TwoSimples random) {
+			Assertions.assertThat(random.first).isNotNull();
+			Assertions.assertThat(random.second).isNotNull();
 		}
 
 		@Test
@@ -788,6 +836,71 @@ public class RandomParameterExtensionTests {
 
 		public void setValue(String value) {
 			this.value = value;
+		}
+
+	}
+
+	public static class Author {
+
+		private final Book book;
+
+		public Author(Book book) {
+			this.book = book;
+		}
+
+	}
+
+	public static class Book {
+
+		private final String title;
+		private final Author author;
+
+		public Book(String title, Author author) {
+			this.title = title;
+			this.author = author;
+		}
+
+	}
+
+	public static class Parent {
+
+		private Child child;
+
+		public Parent() {
+		}
+
+		public void setChild(Child child) {
+			this.child = child;
+		}
+
+	}
+
+	public static class Child {
+
+		private String name;
+		private Parent parent;
+
+		public Child() {
+		}
+
+		public void setName(String name) {
+			this.name = name;
+		}
+
+		public void setParent(Parent parent) {
+			this.parent = parent;
+		}
+
+	}
+
+	public static class TwoSimples {
+
+		private final Simple first;
+		private final Simple second;
+
+		public TwoSimples(Simple first, Simple second) {
+			this.first = first;
+			this.second = second;
 		}
 
 	}

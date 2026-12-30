@@ -19,10 +19,12 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 import org.junit.jupiter.api.extension.ExtensionConfigurationException;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -57,7 +59,7 @@ class RandomParameterExtension
 		var random = new Random(
 			RandomSeedResolver.resolveSeed(randomAnnotation.get(), parameterContext, extensionContext)); //NOSONAR should only be used for testing
 		providers.forEach(provider -> provider.init(random, parameterContext, extensionContext));
-		return instantiate(providers, parameterContext.getParameter(), null);
+		return instantiate(providers, parameterContext.getParameter(), null, Set.of());
 	}
 
 	@Override
@@ -95,11 +97,14 @@ class RandomParameterExtension
 
 	// the providers are passed as an argument because extension instances can be shared between parallel tests
 	private static Object instantiate(List<RandomParameterProvider> providers, Parameter parameter,
-			Field correspondingField) {
+			Field correspondingField, Set<Class<?>> enclosingTypes) {
 		try {
 			if (isSupportedParameterType(providers, parameter.getType())) {
 				return createRandomParameter(providers, parameter, correspondingField);
 			}
+			// only contains the types on the path to this parameter, so other fields can still have the same type
+			var typesInCreation = new HashSet<>(enclosingTypes);
+			typesInCreation.add(parameter.getType());
 			var allArgsConstructor = findAllArgsConstructor(parameter.getType());
 			var noArgsConstructor = findNoArgsConstructor(parameter.getType());
 			if (allArgsConstructor.isPresent()) {
@@ -107,11 +112,11 @@ class RandomParameterExtension
 				var parameters = allArgsConstructor.get().getParameters();
 				var args = new Object[parameters.length];
 				for (int i = 0; i < parameters.length; i++) {
-					if (isSelfReference(parameter.getType(), parameters[i].getType())) {
+					if (isCircularReference(parameter.getType(), parameters[i].getType(), typesInCreation)) {
 						args[i] = null;
 					} else {
 						Field field = FieldFinder.getMatchingField(parameter.getType(), parameters[i], i);
-						args[i] = instantiate(providers, parameters[i], field);
+						args[i] = instantiate(providers, parameters[i], field, typesInCreation);
 					}
 				}
 				return allArgsConstructor.get().newInstance(args);
@@ -119,13 +124,13 @@ class RandomParameterExtension
 			if (noArgsConstructor.isPresent()) {
 				var result = noArgsConstructor.get().newInstance();
 				for (Field field : FieldFinder.findInstanceFields(parameter.getType())) {
-					if (isSelfReference(parameter.getType(), field.getType())) {
+					if (isCircularReference(parameter.getType(), field.getType(), typesInCreation)) {
 						// leave it as null, otherwise this would never end
 						continue;
 					}
 					var setter = hasSetterMethod(field, parameter.getType());
 					var setterParam = setter.getParameters()[0];
-					var arg = instantiate(providers, setterParam, field);
+					var arg = instantiate(providers, setterParam, field, typesInCreation);
 					setter.invoke(result, arg);
 				}
 				return result;
@@ -139,8 +144,8 @@ class RandomParameterExtension
 		}
 	}
 
-	private static boolean isSelfReference(Class<?> clazzType, Class<?> fieldType) {
-		return clazzType.isAssignableFrom(fieldType);
+	private static boolean isCircularReference(Class<?> clazzType, Class<?> fieldType, Set<Class<?>> typesInCreation) {
+		return clazzType.isAssignableFrom(fieldType) || typesInCreation.contains(fieldType);
 	}
 
 	private static Method hasSetterMethod(Field field, Class<?> type) {
