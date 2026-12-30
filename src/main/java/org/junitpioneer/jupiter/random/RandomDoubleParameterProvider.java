@@ -24,6 +24,11 @@ public class RandomDoubleParameterProvider extends RandomBoundedParameterProvide
 	}
 
 	@Override
+	protected boolean isFractional() {
+		return true;
+	}
+
+	@Override
 	public Double provideRandomNumber(Long min, Long max) {
 		double inclusiveMax = max;
 		// the bound is exclusive, and rounding must not lead to larger values

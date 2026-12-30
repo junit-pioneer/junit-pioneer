@@ -46,6 +46,7 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 	public Object provideRandomParameter(Parameter parameter, Field field) {
 		var min = defaultMinValue;
 		var max = defaultMaxValue;
+		var excludeZero = false;
 		if (IS_JAKARTA_VALIDATION_PRESENT) {
 			min = findRepeatableAnnotations(parameter, Min.class)
 					.stream()
@@ -76,20 +77,22 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 			var negativeOrZero = findAnnotation(parameter, NegativeOrZero.class)
 					.or(() -> findAnnotation(field, NegativeOrZero.class));
 			PioneerPreconditions.isAtMostOnePresent(positive, positiveOrZero, negative, negativeOrZero);
+			// whole numbers exclude zero with the limits, fractional numbers have to do it after generating the number
+			excludeZero = isFractional() && (positive.isPresent() || negative.isPresent());
 			if (positive.isPresent() && min <= 0) {
-				min = 1L;
+				min = isFractional() ? 0L : 1L;
 			}
 			if (positiveOrZero.isPresent() && min < 0) {
 				min = 0L;
 			}
 			if (negative.isPresent() && max >= 0) {
-				max = -1L;
+				max = isFractional() ? 0L : -1L;
 			}
 			if (negativeOrZero.isPresent() && max > 0) {
 				max = 0L;
 			}
 			// has to be the last step because all constraints can change the range
-			if (max < min) {
+			if (max < min || (excludeZero && min == 0 && max == 0)) {
 				throw new ParameterResolutionException(format(
 					"Invalid range between @Max and @Min: no value can be at least %d and at most %d. "
 							+ "Note that @Positive, @PositiveOrZero, @Negative, and @NegativeOrZero also limit the range.",
@@ -97,11 +100,22 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 			}
 
 		}
-		return provideRandomNumber(min, max);
+		T number = provideRandomNumber(min, max);
+		while (excludeZero && ((Number) number).doubleValue() == 0) {
+			number = provideRandomNumber(min, max);
+		}
+		return number;
 	}
 
 	private Predicate<? super Long> withinRange() {
 		return number -> number >= defaultMinValue && number <= defaultMaxValue;
+	}
+
+	/**
+	 * Whether the generated numbers can have a fractional part. If so, {@code T} has to be a {@link Number}.
+	 */
+	protected boolean isFractional() {
+		return false;
 	}
 
 	/**

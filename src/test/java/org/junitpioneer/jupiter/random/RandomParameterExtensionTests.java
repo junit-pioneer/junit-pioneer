@@ -29,6 +29,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Negative;
 import jakarta.validation.constraints.NegativeOrZero;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @DisplayName("Random parameter extension")
@@ -248,6 +249,28 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should generate fractions between zero and one for sign constraints")
+	void signConstraintsAllowFractions() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "fractions", double.class,
+					float.class, double.class, float.class);
+
+		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
+	}
+
+	@Test
+	@DisplayName("should not accept zero as the only value for @Positive floating-point numbers")
+	void positiveFloatingPointExcludesZero() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "cantBePositive", double.class);
+
+		assertThat(results)
+				.hasSingleFailedTest()
+				.withExceptionInstanceOf(ParameterResolutionException.class)
+				.hasMessageContaining("Invalid range");
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -351,6 +374,21 @@ public class RandomParameterExtensionTests {
 			Assertions.assertThat(d).isEqualTo(-5.0);
 			Assertions.assertThat(f).isEqualTo(5.0f);
 			Assertions.assertThat(zero).isZero();
+		}
+
+		@RepeatedTest(50)
+		@Random.Seed(1)
+		void fractions(@Random @Positive @Max(1) double positive, @Random @Positive @Max(1) float positiveFloat,
+				@Random @Min(-1) @Negative double negative, @Random @Min(-1) @Negative float negativeFloat) {
+			Assertions.assertThat(positive).isStrictlyBetween(0.0, 1.0);
+			Assertions.assertThat(positiveFloat).isStrictlyBetween(0.0f, 1.0f);
+			Assertions.assertThat(negative).isStrictlyBetween(-1.0, 0.0);
+			Assertions.assertThat(negativeFloat).isStrictlyBetween(-1.0f, 0.0f);
+		}
+
+		@Test
+		void cantBePositive(@Random @Positive @Max(0) double d) {
+			// always fails
 		}
 
 		@Test

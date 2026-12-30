@@ -24,6 +24,11 @@ public class RandomFloatParameterProvider extends RandomBoundedParameterProvider
 	}
 
 	@Override
+	protected boolean isFractional() {
+		return true;
+	}
+
+	@Override
 	public Float provideRandomNumber(Long min, Long max) {
 		float inclusiveMax = max;
 		// the bound is exclusive, and rounding must not lead to larger values
