@@ -13,7 +13,7 @@ package org.junitpioneer.jupiter.random;
 import java.lang.reflect.Field;
 import java.lang.reflect.Parameter;
 import java.util.List;
-import java.util.Random;
+import java.util.random.RandomGenerator;
 
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.jupiter.api.extension.ParameterContext;
@@ -28,10 +28,10 @@ public abstract class RandomParameterProvider {
 	protected static final boolean IS_JAKARTA_VALIDATION_PRESENT = isJakartaValidationClassPresent();
 
 	/**
-	 * A java.util.Random instance to use for generating random parameters.
+	 * The generator to use for random parameters. It is initialized with the seed of the parameter.
 	 * Note, that this is not a {@link java.security.SecureRandom} instance.
 	 */
-	protected Random random;
+	protected RandomGenerator random;
 	protected ParameterContext parameterContext;
 	protected ExtensionContext extensionContext;
 
@@ -49,7 +49,7 @@ public abstract class RandomParameterProvider {
 		}
 	}
 
-	public void init(Random random, ParameterContext parameterContext, ExtensionContext extensionContext) {
+	public void init(RandomGenerator random, ParameterContext parameterContext, ExtensionContext extensionContext) {
 		this.random = random;
 		this.parameterContext = parameterContext;
 		this.extensionContext = extensionContext;

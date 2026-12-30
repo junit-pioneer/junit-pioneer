@@ -12,8 +12,6 @@ package org.junitpioneer.jupiter.random;
 
 import java.util.List;
 
-import org.junitpioneer.internal.PioneerRandomUtils;
-
 public class RandomShortParameterProvider extends RandomBoundedParameterProvider<Short> {
 
 	public RandomShortParameterProvider() {
@@ -24,7 +22,7 @@ public class RandomShortParameterProvider extends RandomBoundedParameterProvider
 	public Short provideRandomNumber(Long min, Long max) {
 		int shortMin = (int) Math.max(min, Short.MIN_VALUE);
 		int shortMax = (int) Math.min(max, Short.MAX_VALUE);
-		return (short) PioneerRandomUtils.boundedNextInt(random, shortMin, shortMax);
+		return (short) random.nextInt(shortMin, shortMax);
 	}
 
 	@Override

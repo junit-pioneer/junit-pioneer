@@ -12,8 +12,6 @@ package org.junitpioneer.jupiter.random;
 
 import java.util.List;
 
-import org.junitpioneer.internal.PioneerRandomUtils;
-
 public class RandomDoubleParameterProvider extends RandomBoundedParameterProvider<Double> {
 
 	public RandomDoubleParameterProvider() {
@@ -33,7 +31,7 @@ public class RandomDoubleParameterProvider extends RandomBoundedParameterProvide
 
 	@Override
 	public Double provideRandomNumber(Long min, Long max) {
-		return PioneerRandomUtils.boundedNextDouble(random, min, max);
+		return random.nextDouble(min, max);
 	}
 
 }
