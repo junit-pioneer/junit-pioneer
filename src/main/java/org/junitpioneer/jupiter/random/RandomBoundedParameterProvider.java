@@ -10,6 +10,7 @@
 
 package org.junitpioneer.jupiter.random;
 
+import static java.lang.String.format;
 import static org.junit.platform.commons.support.AnnotationSupport.findAnnotation;
 import static org.junit.platform.commons.support.AnnotationSupport.findRepeatableAnnotations;
 
@@ -71,11 +72,6 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 			var negativeOrZero = findAnnotation(parameter, NegativeOrZero.class)
 					.or(() -> findAnnotation(field, NegativeOrZero.class));
 			PioneerPreconditions.isAtMostOnePresent(positive, positiveOrZero, negative, negativeOrZero);
-			if (max <= min) {
-				throw new ParameterResolutionException(
-					"Invalid range between @Max and @Min. Note that @Min is inclusive and @Max is exclusive.");
-			}
-
 			if (positive.isPresent() && min <= 0) {
 				min = 1L;
 			}
@@ -85,8 +81,16 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 			if (negative.isPresent() && max > 0) {
 				max = 0L;
 			}
-			if (negativeOrZero.isPresent() && max >= 0) {
-				max = 0L;
+			if (negativeOrZero.isPresent() && max > 0) {
+				max = toExclusiveBound(0L);
+			}
+			// has to be the last step because all constraints can change the range
+			if (max <= min) {
+				throw new ParameterResolutionException(format(
+					"Invalid range between @Max and @Min: no value can be at least %d and less than %d. "
+							+ "Note that @Min is inclusive and @Max is exclusive, "
+							+ "and that @Positive, @PositiveOrZero, @Negative, and @NegativeOrZero also limit the range.",
+					min, max));
 			}
 
 		}
@@ -95,6 +99,15 @@ public abstract class RandomBoundedParameterProvider<T> extends RandomParameterP
 
 	private Predicate<? super Long> withinRange() {
 		return number -> number >= defaultMinValue && number < defaultMaxValue;
+	}
+
+	/**
+	 * Converts an inclusive upper bound to the exclusive one that is passed to {@link #provideRandomNumber}.
+	 * The default implementation is for whole numbers. Fractional types have to override it, otherwise they could
+	 * exceed the inclusive bound.
+	 */
+	protected long toExclusiveBound(long inclusiveBound) {
+		return inclusiveBound + 1;
 	}
 
 	public abstract T provideRandomNumber(Long min, Long max);

@@ -26,6 +26,12 @@ public class RandomDoubleParameterProvider extends RandomBoundedParameterProvide
 	}
 
 	@Override
+	protected long toExclusiveBound(long inclusiveBound) {
+		// the bound itself is never generated but it's not possible to exceed it
+		return inclusiveBound;
+	}
+
+	@Override
 	public Double provideRandomNumber(Long min, Long max) {
 		return PioneerRandomUtils.boundedNextDouble(random, min, max);
 	}

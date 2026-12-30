@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionConfigurationException;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
@@ -26,6 +27,8 @@ import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Negative;
+import jakarta.validation.constraints.NegativeOrZero;
 import jakarta.validation.constraints.Size;
 
 @DisplayName("Random parameter extension")
@@ -176,6 +179,37 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should validate ranges after applying sign constraints")
+	void shouldValidateRangesForSignConstraints() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "cantBeNegative", int.class);
+
+		assertThat(results)
+				.hasSingleFailedTest()
+				.withExceptionInstanceOf(ParameterResolutionException.class)
+				.hasMessageContaining("Invalid range");
+	}
+
+	@Test
+	@DisplayName("should include zero for @NegativeOrZero")
+	void negativeOrZeroIncludesZero() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "onlyZero", int.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not generate positive floating-point numbers for @NegativeOrZero")
+	void negativeOrZeroFloatingPoint() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "negativeOrZero", double.class,
+					float.class);
+
+		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -230,6 +264,22 @@ public class RandomParameterExtensionTests {
 		@Test
 		void cantBeInRange(@Random @Min(200) @Max(100) int i) {
 			// always fails
+		}
+
+		@Test
+		void cantBeNegative(@Random @Min(5) @Max(10) @Negative int i) {
+			// always fails
+		}
+
+		@Test
+		void onlyZero(@Random @Min(0) @NegativeOrZero int i) {
+			Assertions.assertThat(i).isZero();
+		}
+
+		@RepeatedTest(50)
+		void negativeOrZero(@Random @Min(-1) @NegativeOrZero double d, @Random @Min(-1) @NegativeOrZero float f) {
+			Assertions.assertThat(d).isBetween(-1.0, 0.0);
+			Assertions.assertThat(f).isBetween(-1.0f, 0.0f);
 		}
 
 		@Test
