@@ -19,7 +19,7 @@ This works, but you have to write and maintain `DataUtils` yourself.
 
 You can use `@Random` to inject mock data into your tests instead!
 
-By default, the values are different in each test run, but you can always <<Reproducible Values, reproduce them>>.
+By default, new values are generated in each test run, but you can always <<Reproducible Values, reproduce them>>.
 With `@Random` you don't need to have a `DataUtils`.
 
 == How To Use
@@ -92,8 +92,9 @@ It will use English alphanumerical characters (A-Z, a-z, 0-9).
 `@Random` generates all values from a https://en.wikipedia.org/wiki/Random_seed[seed].
 If you don't set a seed, Pioneer generates a new base seed for each test run.
 The seed of each parameter is derived from the base seed, the test, and the position of the parameter.
-This means that parameters with the same type get different values, and that a single base seed is enough to reproduce all of them, regardless of which tests are executed and in what order.
-Each invocation of a repeated or parameterized test gets its own values.
+This means that parameters with the same type are generated independently of each other, and that a single base seed is enough to reproduce all of them, regardless of which tests are executed and in what order.
+Each invocation of a repeated or parameterized test also has its own seeds.
+Different seeds can still lead to the same value, especially for types with few values like `boolean`.
 If your build tool runs the tests in multiple JVMs, each of them generates its own base seed.
 
 If a base seed was generated, each test that uses it publishes it as a https://junit-pioneer.org/docs/report-entries[report entry] with the key `org.junitpioneer.jupiter.random.seed`.

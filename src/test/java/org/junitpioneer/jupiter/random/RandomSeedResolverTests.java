@@ -89,6 +89,17 @@ class RandomSeedResolverTests {
 		}
 
 		@Test
+		@DisplayName("should be added to the exception if the constructor fails")
+		void isAddedToConstructorException() {
+			ExecutionResults results = run(FailingConstructor.class);
+
+			assertThat(entries(results, SEED_CONFIGURATION_PARAMETER)).hasSize(1);
+			Throwable failure = singleThrowable(results, TestExecutionResult.Status.FAILED);
+			assertThat(failure).isInstanceOf(IllegalStateException.class).hasMessage("original");
+			assertThat(failure.getSuppressed()).hasSize(1);
+		}
+
+		@Test
 		@DisplayName("should not be added to the exception if the test is aborted")
 		void isNotAddedToAbortedTest() {
 			Throwable abortion = singleThrowable(run(Aborted.class), TestExecutionResult.Status.ABORTED);
@@ -217,7 +228,11 @@ class RandomSeedResolverTests {
 	}
 
 	private static List<String> values(ExecutionResults results) {
-		return entries(results, VALUE);
+		// without values, comparing two test runs would always succeed
+		assertThat(results.testEvents().failed().count()).isZero();
+		List<String> values = entries(results, VALUE);
+		assertThat(values).isNotEmpty();
+		return values;
 	}
 
 	private static List<String> entries(ExecutionResults results, String key) {
@@ -284,6 +299,18 @@ class RandomSeedResolverTests {
 		@Test
 		void test() {
 			throw new IllegalStateException("original");
+		}
+
+	}
+
+	static class FailingConstructor {
+
+		FailingConstructor(@Random int number) {
+			throw new IllegalStateException("original");
+		}
+
+		@Test
+		void test() {
 		}
 
 	}

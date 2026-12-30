@@ -28,15 +28,17 @@ import java.util.Set;
 
 import org.junit.jupiter.api.extension.ExtensionConfigurationException;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.extension.LifecycleMethodExecutionExceptionHandler;
 import org.junit.jupiter.api.extension.ParameterContext;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 import org.junit.jupiter.api.extension.ParameterResolver;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
 import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junitpioneer.internal.FieldFinder;
 
-class RandomParameterExtension
-		implements ParameterResolver, TestExecutionExceptionHandler, LifecycleMethodExecutionExceptionHandler {
+class RandomParameterExtension implements ParameterResolver, InvocationInterceptor, TestExecutionExceptionHandler,
+		LifecycleMethodExecutionExceptionHandler {
 
 	@Override
 	public boolean supportsParameter(ParameterContext parameterContext, ExtensionContext extensionContext)
@@ -60,6 +62,22 @@ class RandomParameterExtension
 			RandomSeedResolver.resolveSeed(randomAnnotation.get(), parameterContext, extensionContext)); //NOSONAR should only be used for testing
 		providers.forEach(provider -> provider.init(random, parameterContext, extensionContext));
 		return instantiate(providers, parameterContext.getParameter(), null, Set.of());
+	}
+
+	/**
+	 * The exception handlers are not called if the constructor of the test class fails.
+	 */
+	@Override
+	public <T> T interceptTestClassConstructor(Invocation<T> invocation,
+			ReflectiveInvocationContext<Constructor<T>> invocationContext, ExtensionContext extensionContext)
+			throws Throwable {
+		try {
+			return invocation.proceed();
+		}
+		catch (Throwable throwable) { //NOSONAR the exception handlers also add the seed to all throwables
+			RandomSeedResolver.addGeneratedSeed(extensionContext, throwable);
+			throw throwable;
+		}
 	}
 
 	@Override
