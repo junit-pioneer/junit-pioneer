@@ -210,6 +210,24 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
 	}
 
+	@Test
+	@DisplayName("should generate lower case letters for unconstrained characters")
+	void generatesLowerCaseLetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "lowerCaseLetter", char.class);
+
+		assertThat(results).hasNumberOfSucceededTests(50).hasNumberOfFailedTests(0);
+	}
+
+	@Test
+	@DisplayName("should limit the length of strings if only the minimum size is set")
+	void limitsLengthWithoutMaximumSize() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "onlyMinimumSize", String.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -280,6 +298,16 @@ public class RandomParameterExtensionTests {
 		void negativeOrZero(@Random @Min(-1) @NegativeOrZero double d, @Random @Min(-1) @NegativeOrZero float f) {
 			Assertions.assertThat(d).isBetween(-1.0, 0.0);
 			Assertions.assertThat(f).isBetween(-1.0f, 0.0f);
+		}
+
+		@RepeatedTest(50)
+		void lowerCaseLetter(@Random char c) {
+			Assertions.assertThat(c).isBetween('a', 'z');
+		}
+
+		@Test
+		void onlyMinimumSize(@Random(seed = 11) @Size(min = 20) String string) {
+			Assertions.assertThat(string).hasSizeBetween(20, 30);
 		}
 
 		@Test

@@ -44,7 +44,8 @@ public class RandomStringParameterProvider extends RandomParameterProvider {
 			if (sizeConstraint.isPresent()) {
 				var size = sizeConstraint.get();
 				min = size.min();
-				max = size.max() + 1; // Size.max is inclusive, but boundedNextInt is exclusive
+				// if the maximum is not set, very long strings would be generated
+				max = size.max() == Integer.MAX_VALUE ? Math.addExact(min, 10) : size.max() + 1; // Size.max is inclusive, but boundedNextInt is exclusive
 			}
 		}
 		int length = PioneerRandomUtils.boundedNextInt(random, min, max);

@@ -27,9 +27,7 @@ public class RandomCharacterParameterProvider extends RandomBoundedParameterProv
 
 	@Override
 	public Character provideRandomNumber(Long min, Long max) {
-		var charMax = Math.min(min, Character.MAX_VALUE);
-		var charMin = Math.max(max, Character.MAX_VALUE);
-		return (char) PioneerRandomUtils.boundedNextLong(random, charMin, charMax);
+		return (char) PioneerRandomUtils.boundedNextLong(random, min, max);
 	}
 
 }
