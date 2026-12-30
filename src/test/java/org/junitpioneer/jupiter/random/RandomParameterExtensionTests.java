@@ -271,6 +271,26 @@ public class RandomParameterExtensionTests {
 				.hasMessageContaining("Invalid range");
 	}
 
+	@Test
+	@DisplayName("should not require setters for static fields")
+	void ignoresStaticFieldsWithSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "staticFieldWithSetters",
+					StaticFieldWithSetters.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not set fields with the same type as the parameter when using setters")
+	void doesNotFailForSelfReferenceWithSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "selfReferenceWithSetters",
+					SelfRefWithSetters.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -389,6 +409,17 @@ public class RandomParameterExtensionTests {
 		@Test
 		void cantBePositive(@Random @Positive @Max(0) double d) {
 			// always fails
+		}
+
+		@Test
+		void staticFieldWithSetters(@Random StaticFieldWithSetters random) {
+			Assertions.assertThat(random.value).isNotBlank();
+		}
+
+		@Test
+		void selfReferenceWithSetters(@Random SelfRefWithSetters random) {
+			Assertions.assertThat(random.value).isNotBlank();
+			Assertions.assertThat(random.selfRef).isNull();
 		}
 
 		@Test
@@ -638,6 +669,39 @@ public class RandomParameterExtensionTests {
 
 		public int getNumber() {
 			return number;
+		}
+
+	}
+
+	public static class StaticFieldWithSetters {
+
+		static final String CONSTANT = "constant";
+
+		private String value;
+
+		public StaticFieldWithSetters() {
+		}
+
+		public void setValue(String value) {
+			this.value = value;
+		}
+
+	}
+
+	public static class SelfRefWithSetters {
+
+		private String value;
+		private SelfRefWithSetters selfRef;
+
+		public SelfRefWithSetters() {
+		}
+
+		public void setValue(String value) {
+			this.value = value;
+		}
+
+		public void setSelfRef(SelfRefWithSetters selfRef) {
+			this.selfRef = selfRef;
 		}
 
 	}

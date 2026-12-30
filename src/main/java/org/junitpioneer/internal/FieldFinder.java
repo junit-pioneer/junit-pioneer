@@ -23,7 +23,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.extension.ParameterResolutionException;
 
 /**
- * Utility class for finding the corresponding field to a constructor parameter.
+ * Utility class for finding the instance fields of a class and the corresponding field to a constructor parameter.
  */
 public final class FieldFinder {
 
@@ -44,9 +44,10 @@ public final class FieldFinder {
 	}
 
 	/**
-	 * Static and synthetic (compiler-generated) fields are ignored because they are not set by constructor parameters.
+	 * Returns all fields that are declared by the class, except for static and synthetic (compiler-generated) ones.
+	 * Those are not part of the state of an object, so they don't have corresponding constructor parameters or setters.
 	 */
-	private static List<Field> findInstanceFields(Class<?> clazz) {
+	public static List<Field> findInstanceFields(Class<?> clazz) {
 		return Arrays
 				.stream(clazz.getDeclaredFields())
 				.filter(field -> !Modifier.isStatic(field.getModifiers()) && !field.isSynthetic())

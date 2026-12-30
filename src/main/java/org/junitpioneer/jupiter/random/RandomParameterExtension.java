@@ -17,7 +17,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.util.Arrays;
 import java.util.List;
@@ -119,8 +118,11 @@ class RandomParameterExtension
 			}
 			if (noArgsConstructor.isPresent()) {
 				var result = noArgsConstructor.get().newInstance();
-				Field[] fields = parameter.getType().getDeclaredFields();
-				for (Field field : fields) {
+				for (Field field : FieldFinder.findInstanceFields(parameter.getType())) {
+					if (isSelfReference(parameter.getType(), field.getType())) {
+						// leave it as null, otherwise this would never end
+						continue;
+					}
 					var setter = hasSetterMethod(field, parameter.getType());
 					var setterParam = setter.getParameters()[0];
 					var arg = instantiate(providers, setterParam, field);
@@ -191,11 +193,8 @@ class RandomParameterExtension
 	}
 
 	private static boolean isAllArgsConstructor(Constructor<?> constructor) {
-		var fieldCount = Arrays
-				.stream(constructor.getDeclaringClass().getDeclaredFields())
-				.filter(field -> !Modifier.isStatic(field.getModifiers()))
-				.count();
-		return constructor.getParameters().length >= fieldCount;
+		return constructor
+				.getParameterCount() >= FieldFinder.findInstanceFields(constructor.getDeclaringClass()).size();
 	}
 
 	private static Optional<Constructor<?>> findNoArgsConstructor(Class<?> type) {
