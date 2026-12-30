@@ -23,6 +23,7 @@ public abstract class RandomParameterProvider {
 	/**
 	 * Can be used by extending classes to check if jakarta validation is present.
 	 * Check the documentation to see how default implementations use this field in Pioneer.
+	 * Only use Jakarta Validation classes after checking this field, because the dependency is optional.
 	 */
 	protected static final boolean IS_JAKARTA_VALIDATION_PRESENT = isJakartaValidationClassPresent();
 

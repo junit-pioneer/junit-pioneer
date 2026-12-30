@@ -15,9 +15,9 @@ include::{demo-java}[tag=employee_service_test_with_utils]
 ----
 
 `DataUtils` is used to create a mock `Employee`.
-Not saying this is not a good approach, but why not use a utility instead?
+This works, but you have to write and maintain `DataUtils` yourself.
 
-You can use `@Random` to inject mock data into your tests!
+You can use `@Random` to inject mock data into your tests instead!
 
 By default, the values are different in each test run, but you can always <<Reproducible Values, reproduce them>>.
 With `@Random` you don't need to have a `DataUtils`.
