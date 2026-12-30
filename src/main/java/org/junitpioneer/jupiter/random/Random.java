@@ -57,6 +57,8 @@ public @interface Random {
 	 * <p>The seed of each parameter is derived from the base seed, the test, and the position of the parameter.
 	 * This means that parameters with the same type get different values, but they are the same in each test run.</p>
 	 *
+	 * <p>To set the base seed for constructor parameters, annotate the test class instead of a method.</p>
+	 *
 	 * @since 3.0.0
 	 */
 	@Retention(RetentionPolicy.RUNTIME)

@@ -140,6 +140,13 @@ class RandomSeedResolverTests {
 		}
 
 		@Test
+		@DisplayName("on the method, should not apply to constructor parameters")
+		void onMethodWithConstructorParameter() {
+			assertThat(values(run(SeededMethodWithConstructorParameter.class, "42")))
+					.isNotEqualTo(values(run(SeededMethodWithConstructorParameter.class, "43")));
+		}
+
+		@Test
 		@DisplayName("on the parameter, should take precedence and be used as is")
 		void onParameter() {
 			List<String> values = values(run(SeededParameters.class));
@@ -322,6 +329,22 @@ class RandomSeedResolverTests {
 		@Random.Seed(42)
 		@ExtendWith(BaseSeedReporter.class)
 		void test() {
+		}
+
+	}
+
+	static class SeededMethodWithConstructorParameter {
+
+		private final int number;
+
+		SeededMethodWithConstructorParameter(@Random int number) {
+			this.number = number;
+		}
+
+		@Test
+		@Random.Seed(1)
+		void test(TestReporter reporter) {
+			reporter.publishEntry(VALUE, "" + number);
 		}
 
 	}

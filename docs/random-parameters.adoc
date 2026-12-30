@@ -88,14 +88,31 @@ It will use English alphanumerical characters (A-Z, a-z, 0-9).
 If you don't set a seed, Pioneer generates a new base seed for each test run.
 The seed of each parameter is derived from the base seed, the test, and the position of the parameter.
 This means that parameters with the same type get different values, and that a single base seed is enough to reproduce all of them, regardless of which tests are executed and in what order.
+Each invocation of a repeated or parameterized test gets its own values.
+If your build tool runs the tests in multiple JVMs, each of them generates its own base seed.
 
 If a base seed was generated, each test that uses it publishes it as a https://junit-pioneer.org/docs/report-entries[report entry] with the key `org.junitpioneer.jupiter.random.seed`.
-If the test fails, the base seed is also added to the exception as a suppressed exception, so you can find it in the stack trace.
+If the test fails, the base seed is also added to the exception as a suppressed exception, so you can find it in the stack trace:
+
+[source]
+----
+Suppressed: org.junitpioneer.jupiter.random.RandomSeedResolver$GeneratedSeedInfo: Random values were generated with the seed 8123. To reproduce them, annotate the test class with @Random.Seed(8123L) or set the configuration parameter org.junitpioneer.jupiter.random.seed=8123.
+----
 
 To reproduce the values, set the base seed in one of these ways:
 
  - For the whole test run, set the `org.junitpioneer.jupiter.random.seed` https://docs.junit.org/current/overview.html#running-tests-config-params[configuration parameter].
  - For a test class (including its nested classes) or a test method, use `@Random.Seed`.
+
+For example, add this to `junit-platform.properties`:
+
+[source,properties]
+----
+org.junitpioneer.jupiter.random.seed=8123
+----
+
+Generated seeds are usually too large for an `int`, so add an `L` when using them in an annotation: `@Random.Seed(-1320651297104567148L)`.
+To set the base seed for constructor parameters, use `@Random.Seed` on the class instead of a method.
 
 You can also use `@Random(seed = ...)` to set the seed of a single parameter.
 That seed is used as is, so parameters with the same type and seed get the same value.
@@ -108,4 +125,4 @@ include::{demo-java}[tag=random_with_seed]
 
 The most specific seed is used: first the parameter's, then the method's, then the class', then the enclosing classes', and finally the configuration parameter.
 
-NOTE: Renaming a test or changing its parameters changes the derived values, even if the base seed is the same.
+NOTE: Renaming or moving a test class or method, or changing the method's parameters, changes the derived values, even if the base seed is the same.

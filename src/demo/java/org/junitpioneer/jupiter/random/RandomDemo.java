@@ -10,6 +10,7 @@
 
 package org.junitpioneer.jupiter.random;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 public class RandomDemo {
@@ -37,9 +38,10 @@ public class RandomDemo {
 	}
 	//end::random_with_setter[]
 
+	@Nested
 	//tag::random_with_seed[]
 	@Random.Seed(8123)
-	static class EmployeeServiceTests {
+	class EmployeeServiceTests {
 
 		@Test
 		void raiseTest(@Random Employee employee, @Random int amount) {
