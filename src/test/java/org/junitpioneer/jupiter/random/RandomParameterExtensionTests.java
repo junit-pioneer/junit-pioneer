@@ -13,6 +13,7 @@ package org.junitpioneer.jupiter.random;
 import static org.junitpioneer.testkit.assertion.PioneerAssert.assertThat;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -291,6 +292,16 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should support BigInteger")
+	void supportsBigInteger() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "bigInteger", BigInteger.class,
+					BigInteger.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -420,6 +431,12 @@ public class RandomParameterExtensionTests {
 		void selfReferenceWithSetters(@Random SelfRefWithSetters random) {
 			Assertions.assertThat(random.value).isNotBlank();
 			Assertions.assertThat(random.selfRef).isNull();
+		}
+
+		@Test
+		void bigInteger(@Random BigInteger number, @Random @Min(5) @Max(5) BigInteger five) {
+			Assertions.assertThat(number).isNotNull();
+			Assertions.assertThat(five).isEqualTo(5);
 		}
 
 		@Test

@@ -67,7 +67,7 @@ The full list of types and validation annotations they support out-of-the-box:
 |===
 | Type | Supported annotations
 
-| `int`, `long`, `short`, `double`, `float`, `byte`, `char`, `BigDecimal`
+| `int`, `long`, `short`, `double`, `float`, `byte`, `char`, `BigDecimal`, `BigInteger`
 | `@Min`, `@Max`, `@Positive`, `@PositiveOrZero`, `@Negative`, `@NegativeOrZero`
 
 | `boolean`
