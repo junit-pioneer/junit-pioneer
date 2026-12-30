@@ -11,10 +11,13 @@
 package org.junitpioneer.internal;
 
 import static java.lang.String.format;
+import static java.util.stream.Collectors.toUnmodifiableList;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.extension.ParameterResolutionException;
@@ -30,19 +33,35 @@ public final class FieldFinder {
 	public static Field getMatchingField(Class<?> clazz, Parameter parameter, int constructorIndex) {
 		String paramName = parameter.getName();
 		Class<?> paramType = parameter.getType();
+		List<Field> fields = findInstanceFields(clazz);
 
-		return findFieldByName(clazz, paramName)
-				.or(() -> findFieldByType(clazz, paramType))
-				.or(() -> findFieldByIndex(clazz, paramType, constructorIndex))
+		return findFieldByName(fields, paramName)
+				.or(() -> findFieldByType(fields, paramType))
+				.or(() -> findFieldByIndex(fields, paramType, constructorIndex))
 				.orElseThrow(() -> new ParameterResolutionException(
 					format("Could not find matching field for constructor parameter %s when trying to instantiate %s",
 						parameter, clazz)));
 	}
 
-	private static Optional<Field> findFieldByIndex(Class<?> clazz, Class<?> paramType, int constructorIndex) {
-		var fields = clazz.getDeclaredFields();
-		if (constructorIndex < fields.length) {
-			Field candidate = fields[constructorIndex];
+	/**
+	 * Static and synthetic (compiler-generated) fields are ignored because they are not set by constructor parameters.
+	 */
+	private static List<Field> findInstanceFields(Class<?> clazz) {
+		return Arrays
+				.stream(clazz.getDeclaredFields())
+				.filter(field -> !Modifier.isStatic(field.getModifiers()) && !field.isSynthetic())
+				.collect(toUnmodifiableList());
+	}
+
+	/**
+	 * Parameter names are only available at runtime if the class was compiled with {@code -parameters}, so if there are
+	 * multiple fields with the same type, the position is the only information left. This assumes that the constructor
+	 * parameters are in the same order as the fields and that {@link Class#getDeclaredFields()} returns the fields in
+	 * declaration order. The latter is not guaranteed by the specification but common JVMs behave this way.
+	 */
+	private static Optional<Field> findFieldByIndex(List<Field> fields, Class<?> paramType, int constructorIndex) {
+		if (constructorIndex < fields.size()) {
+			Field candidate = fields.get(constructorIndex);
 			if (candidate.getType().equals(paramType)) {
 				return Optional.of(candidate);
 			}
@@ -50,24 +69,16 @@ public final class FieldFinder {
 		return Optional.empty();
 	}
 
-	private static Optional<Field> findFieldByType(Class<?> clazz, Class<?> paramType) {
-		if (Arrays.stream(clazz.getDeclaredFields()).filter(field -> field.getType().equals(paramType)).count() == 1) {
-			for (Field field : clazz.getDeclaredFields()) {
-				if (field.getType().equals(paramType)) {
-					return Optional.of(field);
-				}
-			}
-		}
-		return Optional.empty();
+	private static Optional<Field> findFieldByType(List<Field> fields, Class<?> paramType) {
+		List<Field> candidates = fields
+				.stream()
+				.filter(field -> field.getType().equals(paramType))
+				.collect(toUnmodifiableList());
+		return candidates.size() == 1 ? Optional.of(candidates.get(0)) : Optional.empty();
 	}
 
-	private static Optional<Field> findFieldByName(Class<?> clazz, String paramName) {
-		try {
-			return Optional.of(clazz.getDeclaredField(paramName));
-		}
-		catch (NoSuchFieldException e) {
-			return Optional.empty();
-		}
+	private static Optional<Field> findFieldByName(List<Field> fields, String paramName) {
+		return fields.stream().filter(field -> field.getName().equals(paramName)).findFirst();
 	}
 
 }

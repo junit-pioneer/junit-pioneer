@@ -26,6 +26,7 @@ import jakarta.validation.constraints.AssertFalse;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 @DisplayName("Random parameter extension")
 public class RandomParameterExtensionTests {
@@ -155,6 +156,26 @@ public class RandomParameterExtensionTests {
 				.hasMessageContaining("Invalid range between @Max and @Min");
 	}
 
+	@Test
+	@DisplayName("should ignore static fields when finding fields by index")
+	void ignoresStaticFieldsByIndex() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "staticFieldByIndex",
+					StaticFieldByIndex.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should ignore static fields when finding fields by type")
+	void ignoresStaticFieldsByType() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "staticFieldByType",
+					StaticFieldByType.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -209,6 +230,18 @@ public class RandomParameterExtensionTests {
 		@Test
 		void cantBeInRange(@Random @Min(200) @Max(100) int i) {
 			// always fails
+		}
+
+		@Test
+		void staticFieldByIndex(@Random StaticFieldByIndex random) {
+			Assertions.assertThat(random.one).hasSize(20);
+			// not constrained, so the default length applies
+			Assertions.assertThat(random.two).hasSizeLessThan(10);
+		}
+
+		@Test
+		void staticFieldByType(@Random StaticFieldByType random) {
+			Assertions.assertThat(random.one).hasSize(20);
 		}
 
 		@Test
@@ -412,6 +445,40 @@ public class RandomParameterExtensionTests {
 
 		public String getTwo() {
 			return two;
+		}
+
+	}
+
+	public static class StaticFieldByIndex {
+
+		static final String CONSTANT = "constant";
+
+		@Size(min = 20, max = 20)
+		private final String one;
+		private final String two;
+
+		public StaticFieldByIndex(String a, String b) {
+			this.one = a;
+			this.two = b;
+		}
+
+	}
+
+	public static class StaticFieldByType {
+
+		static final String CONSTANT = "constant";
+
+		private final int number;
+		@Size(min = 20, max = 20)
+		private final String one;
+
+		public StaticFieldByType(String a, int b) {
+			this.one = a;
+			this.number = b;
+		}
+
+		public int getNumber() {
+			return number;
 		}
 
 	}
