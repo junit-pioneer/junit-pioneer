@@ -461,6 +461,26 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should use setters instead of a copy constructor")
+	void copyConstructorWithSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "copyConstructorWithSettersCase",
+					CopyWithSetters.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should prefer other constructors over a copy constructor")
+	void copyConstructor() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "copyConstructorCase",
+					CopyManager.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -699,6 +719,17 @@ public class RandomParameterExtensionTests {
 		void multipleConstructorsCase(@Random MultipleConstructors random) {
 			Assertions.assertThat(random.value).isNotBlank();
 			Assertions.assertThat(random.constructor).isEqualTo("smaller");
+		}
+
+		@Test
+		void copyConstructorWithSettersCase(@Random CopyWithSetters random) {
+			Assertions.assertThat(random.value).isNotBlank();
+		}
+
+		@Test
+		void copyConstructorCase(@Random CopyManager random) {
+			Assertions.assertThat(random.age).isEqualTo(5);
+			Assertions.assertThat(random.department).isNotBlank();
 		}
 
 		@Test
@@ -1146,6 +1177,39 @@ public class RandomParameterExtensionTests {
 		public MultipleConstructors(String value, String constructor) {
 			this.value = value;
 			this.constructor = "smaller";
+		}
+
+	}
+
+	public static class CopyWithSetters {
+
+		private String value;
+
+		public CopyWithSetters(CopyWithSetters other) {
+			this.value = other.value;
+		}
+
+		public CopyWithSetters() {
+		}
+
+		public void setValue(String value) {
+			this.value = value;
+		}
+
+	}
+
+	public static class CopyManager extends WithAge {
+
+		private final String department;
+
+		public CopyManager(CopyManager other) {
+			super(other.age);
+			this.department = other.department;
+		}
+
+		public CopyManager(int age, String department) {
+			super(age);
+			this.department = department;
 		}
 
 	}

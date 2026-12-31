@@ -11,7 +11,7 @@
 package org.junitpioneer.jupiter.random;
 
 import static java.lang.String.format;
-import static java.util.Comparator.comparingInt;
+import static java.util.Comparator.comparing;
 import static java.util.stream.Collectors.toList;
 
 import java.lang.reflect.Constructor;
@@ -221,14 +221,22 @@ class RandomParameterExtension implements ParameterResolver, InvocationIntercept
 
 	/**
 	 * Uses the constructor with the fewest parameters because the order of the constructors is not specified.
+	 * Copy constructors are the last resort because they would be called with {@code null}.
 	 */
 	private static Optional<Constructor<?>> findAllArgsConstructor(Class<?> type) {
 		return Arrays
 				.stream(type.getConstructors())
 				.filter(RandomParameterExtension::isAllArgsConstructor)
-				.min(comparingInt(Constructor::getParameterCount))
+				.min(comparing(RandomParameterExtension::isCopyConstructor)
+						.thenComparing(Constructor::getParameterCount))
 				// without parameters, there might still be setters for inherited fields
-				.filter(constructor -> constructor.getParameterCount() > 0);
+				.filter(constructor -> constructor.getParameterCount() > 0)
+				.filter(constructor -> !isCopyConstructor(constructor) || findNoArgsConstructor(type).isEmpty());
+	}
+
+	private static boolean isCopyConstructor(Constructor<?> constructor) {
+		return constructor.getParameterCount() == 1
+				&& constructor.getParameterTypes()[0] == constructor.getDeclaringClass();
 	}
 
 	private static boolean isAllArgsConstructor(Constructor<?> constructor) {
