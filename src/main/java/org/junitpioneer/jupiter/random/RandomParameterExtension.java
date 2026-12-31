@@ -11,6 +11,7 @@
 package org.junitpioneer.jupiter.random;
 
 import static java.lang.String.format;
+import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toList;
 
 import java.lang.reflect.Constructor;
@@ -133,7 +134,8 @@ class RandomParameterExtension implements ParameterResolver, InvocationIntercept
 					if (isCircularReference(parameter.getType(), parameters[i].getType(), typesInCreation)) {
 						args[i] = null;
 					} else {
-						Field field = FieldFinder.getMatchingField(parameter.getType(), parameters[i], i);
+						// the field is only needed for its constraints, so the parameter doesn't have to match one
+						Field field = FieldFinder.findMatchingField(parameter.getType(), parameters[i], i).orElse(null);
 						args[i] = instantiate(providers, parameters[i], field, typesInCreation);
 					}
 				}
@@ -141,15 +143,24 @@ class RandomParameterExtension implements ParameterResolver, InvocationIntercept
 			}
 			if (noArgsConstructor.isPresent()) {
 				var result = noArgsConstructor.get().newInstance();
-				for (Field field : FieldFinder.findInstanceFields(parameter.getType())) {
+				for (Field field : FieldFinder.findAllInstanceFields(parameter.getType())) {
 					if (isCircularReference(parameter.getType(), field.getType(), typesInCreation)) {
 						// leave it as null, otherwise this would never end
 						continue;
 					}
-					var setter = hasSetterMethod(field, parameter.getType());
-					var setterParam = setter.getParameters()[0];
+					var setter = findSetterMethod(field, parameter.getType());
+					if (setter.isEmpty()) {
+						if (field.getDeclaringClass() != parameter.getType()) {
+							// inherited fields can be internal to the superclass
+							continue;
+						}
+						throw new ParameterResolutionException(
+							format("Could not instantiate %s because setter was not found for %s",
+								parameter.getType().getSimpleName(), field.getName()));
+					}
+					var setterParam = setter.get().getParameters()[0];
 					var arg = instantiate(providers, setterParam, field, typesInCreation);
-					setter.invoke(result, arg);
+					setter.get().invoke(result, arg);
 				}
 				return result;
 			}
@@ -166,17 +177,14 @@ class RandomParameterExtension implements ParameterResolver, InvocationIntercept
 		return clazzType.isAssignableFrom(fieldType) || typesInCreation.contains(fieldType);
 	}
 
-	private static Method hasSetterMethod(Field field, Class<?> type) {
+	private static Optional<Method> findSetterMethod(Field field, Class<?> type) {
 		String name = normalize(field.getName());
 		Class<?> fieldType = field.getType();
 		try {
-			return type.getMethod("set" + name, fieldType);
+			return Optional.of(type.getMethod("set" + name, fieldType));
 		}
-		catch (Exception exception) {
-			throw new ParameterResolutionException(
-				format("Could not instantiate %s because setter was not found for %s", type.getSimpleName(),
-					field.getName()),
-				exception);
+		catch (NoSuchMethodException e) {
+			return Optional.empty();
 		}
 	}
 
@@ -211,8 +219,16 @@ class RandomParameterExtension implements ParameterResolver, InvocationIntercept
 						|| (supported.isAssignableFrom(type) && type.isEnum()));
 	}
 
+	/**
+	 * Uses the constructor with the fewest parameters because the order of the constructors is not specified.
+	 */
 	private static Optional<Constructor<?>> findAllArgsConstructor(Class<?> type) {
-		return Arrays.stream(type.getConstructors()).filter(RandomParameterExtension::isAllArgsConstructor).findFirst();
+		return Arrays
+				.stream(type.getConstructors())
+				.filter(RandomParameterExtension::isAllArgsConstructor)
+				.min(comparingInt(Constructor::getParameterCount))
+				// without parameters, there might still be setters for inherited fields
+				.filter(constructor -> constructor.getParameterCount() > 0);
 	}
 
 	private static boolean isAllArgsConstructor(Constructor<?> constructor) {

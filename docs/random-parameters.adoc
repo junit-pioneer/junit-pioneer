@@ -37,7 +37,10 @@ include::{demo-java}[tag=random_basic_use]
 ----
 
 The `Employee` class needs to have `public` setters or an all-args `public` constructor.
-If classes refer to each other, e.g. `Employee` has a `Department` which has an `Employee` as its manager, then the inner reference (the manager) is `null`.
+If there are multiple such constructors, the one with the fewest parameters is used.
+Inherited fields are set if they have a `public` setter or are part of the constructor.
+If classes refer to each other, e.g. `Employee` has a `Department` which has an `Employee` as its manager, then `@Random` does not generate the inner reference (the manager).
+It is `null`, unless the class itself initializes it.
 
 Often, truly random data is not useful.
 For example, it might not make sense to test `isCloseToRetirement()` with an `Employee` supplied via `@Random`.

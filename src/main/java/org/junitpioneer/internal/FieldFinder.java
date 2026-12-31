@@ -10,17 +10,15 @@
 
 package org.junitpioneer.internal;
 
-import static java.lang.String.format;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-
-import org.junit.jupiter.api.extension.ParameterResolutionException;
 
 /**
  * Utility class for finding the instance fields of a class and the corresponding field to a constructor parameter.
@@ -30,17 +28,34 @@ public final class FieldFinder {
 	private FieldFinder() {
 	}
 
-	public static Field getMatchingField(Class<?> clazz, Parameter parameter, int constructorIndex) {
+	/**
+	 * Inherited fields are only considered if the constructor has more parameters than the class has fields.
+	 */
+	public static Optional<Field> findMatchingField(Class<?> clazz, Parameter parameter, int constructorIndex) {
 		String paramName = parameter.getName();
 		Class<?> paramType = parameter.getType();
-		List<Field> fields = findInstanceFields(clazz);
+		List<Field> declaredFields = findInstanceFields(clazz);
+		boolean hasOtherParameters = parameter.getDeclaringExecutable().getParameterCount() > declaredFields.size();
+		List<Field> fields = hasOtherParameters ? findAllInstanceFields(clazz) : declaredFields;
 
 		return findFieldByName(fields, paramName)
 				.or(() -> findFieldByType(fields, paramType))
-				.or(() -> findFieldByIndex(fields, paramType, constructorIndex))
-				.orElseThrow(() -> new ParameterResolutionException(
-					format("Could not find matching field for constructor parameter %s when trying to instantiate %s",
-						parameter, clazz)));
+				.or(() -> findFieldByIndex(fields, paramType, constructorIndex));
+	}
+
+	/**
+	 * Like {@link #findInstanceFields(Class)} but includes inherited fields. The fields of superclasses come first
+	 * because constructors usually have the same order. Fields of JDK classes are ignored because they are internal.
+	 */
+	public static List<Field> findAllInstanceFields(Class<?> clazz) {
+		List<Field> fields = new ArrayList<>(findInstanceFields(clazz));
+		Class<?> superclass = clazz.getSuperclass();
+		// the class loader is null for core JDK classes, including Object
+		while (superclass != null && superclass.getClassLoader() != null) {
+			fields.addAll(0, findInstanceFields(superclass));
+			superclass = superclass.getSuperclass();
+		}
+		return fields;
 	}
 
 	/**

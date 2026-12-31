@@ -381,6 +381,86 @@ public class RandomParameterExtensionTests {
 		assertThat(results).hasSingleSucceededTest();
 	}
 
+	@Test
+	@DisplayName("should use the constraints of inherited fields for constructor parameters")
+	void inheritedField() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "inheritedFieldCase",
+					Manager.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should find inherited fields by index before the fields of the class")
+	void inheritedFieldByIndex() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "inheritedFieldByIndexCase",
+					NamedManager.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not match inherited fields if the constructor only sets the fields of the class")
+	void inheritedFieldNotInConstructor() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class,
+					"inheritedFieldNotInConstructorCase", NamelessManager.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should set inherited fields that have setters")
+	void inheritedSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "inheritedSettersCase",
+					ManagerWithSetters.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should set inherited fields if the class does not declare any")
+	void onlyInheritedSetters() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "onlyInheritedSettersCase",
+					EmptyWithSetters.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should not set fields that are inherited from JDK classes")
+	void setterOfJdkClass() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "setterOfJdkClassCase",
+					CustomException.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should generate constructor parameters without a matching field")
+	void parameterWithoutField() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "parameterWithoutFieldCase",
+					WithoutMatchingField.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
+	@Test
+	@DisplayName("should use the constructor with the fewest parameters that sets all fields")
+	void multipleConstructors() {
+		ExecutionResults results = PioneerTestKit
+				.executeTestMethodWithParameterTypes(RandomParameterTestCases.class, "multipleConstructorsCase",
+					MultipleConstructors.class);
+
+		assertThat(results).hasSingleSucceededTest();
+	}
+
 	static class RandomParameterTestCases {
 
 		@Test
@@ -572,6 +652,53 @@ public class RandomParameterExtensionTests {
 		void sameTypeTwice(@Random TwoSimples random) {
 			Assertions.assertThat(random.first).isNotNull();
 			Assertions.assertThat(random.second).isNotNull();
+		}
+
+		@Test
+		void inheritedFieldCase(@Random Manager random) {
+			Assertions.assertThat(random.age).isEqualTo(5);
+			Assertions.assertThat(random.department).isNotBlank();
+		}
+
+		@Test
+		void inheritedFieldByIndexCase(@Random NamedManager random) {
+			Assertions.assertThat(random.name).hasSize(20);
+			// not constrained, so the default length applies
+			Assertions.assertThat(random.department).hasSizeBetween(3, 10);
+		}
+
+		@Test
+		void inheritedFieldNotInConstructorCase(@Random NamelessManager random) {
+			Assertions.assertThat(random.name).isEqualTo("fixed");
+			Assertions.assertThat(random.department).hasSize(20);
+		}
+
+		@Test
+		void inheritedSettersCase(@Random ManagerWithSetters random) {
+			Assertions.assertThat(random.department).isNotBlank();
+			Assertions.assertThat(random.name).isNotBlank();
+			Assertions.assertThat(random.internal).isNull();
+		}
+
+		@Test
+		void onlyInheritedSettersCase(@Random EmptyWithSetters random) {
+			Assertions.assertThat(random.name).isNotBlank();
+		}
+
+		@Test
+		void setterOfJdkClassCase(@Random CustomException random) {
+			Assertions.assertThat(random.value).isNotBlank();
+		}
+
+		@Test
+		void parameterWithoutFieldCase(@Random WithoutMatchingField random) {
+			Assertions.assertThat(random.value).isNotBlank();
+		}
+
+		@Test
+		void multipleConstructorsCase(@Random MultipleConstructors random) {
+			Assertions.assertThat(random.value).isNotBlank();
+			Assertions.assertThat(random.constructor).isEqualTo("smaller");
 		}
 
 		@Test
@@ -889,6 +1016,136 @@ public class RandomParameterExtensionTests {
 
 		public void setParent(Parent parent) {
 			this.parent = parent;
+		}
+
+	}
+
+	public static class WithAge {
+
+		@Min(5)
+		@Max(5)
+		final int age;
+
+		public WithAge(int age) {
+			this.age = age;
+		}
+
+	}
+
+	public static class Manager extends WithAge {
+
+		private final String department;
+
+		public Manager(int a, String b) {
+			super(a);
+			this.department = b;
+		}
+
+	}
+
+	public static class WithName {
+
+		@Size(min = 20, max = 20)
+		final String name;
+
+		public WithName(String name) {
+			this.name = name;
+		}
+
+	}
+
+	public static class NamedManager extends WithName {
+
+		private final String department;
+
+		public NamedManager(String a, String b) {
+			super(a);
+			this.department = b;
+		}
+
+	}
+
+	public static class NamelessManager extends WithName {
+
+		@Size(min = 20, max = 20)
+		private final String department;
+
+		public NamelessManager(String a) {
+			super("fixed");
+			this.department = a;
+		}
+
+	}
+
+	public static class NameWithSetter {
+
+		String name;
+		String internal;
+
+		public void setName(String name) {
+			this.name = name;
+		}
+
+	}
+
+	public static class ManagerWithSetters extends NameWithSetter {
+
+		private String department;
+
+		public ManagerWithSetters() {
+		}
+
+		public void setDepartment(String department) {
+			this.department = department;
+		}
+
+	}
+
+	public static class EmptyWithSetters extends NameWithSetter {
+
+		public EmptyWithSetters() {
+		}
+
+	}
+
+	public static class CustomException extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+
+		private String value;
+
+		public CustomException() {
+		}
+
+		public void setValue(String value) {
+			this.value = value;
+		}
+
+	}
+
+	public static class WithoutMatchingField {
+
+		private final String value;
+
+		public WithoutMatchingField(int number, boolean bool) {
+			this.value = number + " " + bool;
+		}
+
+	}
+
+	public static class MultipleConstructors {
+
+		private final String value;
+		private final String constructor;
+
+		public MultipleConstructors(String value, String constructor, int number) {
+			this.value = value;
+			this.constructor = "larger";
+		}
+
+		public MultipleConstructors(String value, String constructor) {
+			this.value = value;
+			this.constructor = "smaller";
 		}
 
 	}
