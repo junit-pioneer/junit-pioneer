@@ -38,7 +38,9 @@ public final class FieldFinder {
 		boolean hasOtherParameters = parameter.getDeclaringExecutable().getParameterCount() > declaredFields.size();
 		List<Field> fields = hasOtherParameters ? findAllInstanceFields(clazz) : declaredFields;
 
-		return findFieldByName(fields, paramName)
+		// the class can hide inherited fields by declaring one with the same name
+		return findFieldByName(declaredFields, paramName)
+				.or(() -> findFieldByName(fields, paramName))
 				.or(() -> findFieldByType(fields, paramType))
 				.or(() -> findFieldByIndex(fields, paramType, constructorIndex));
 	}
