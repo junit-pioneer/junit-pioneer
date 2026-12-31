@@ -37,6 +37,8 @@
         url: /docs/stopwatch/
       - title: "Publishing Report Entries"
         url: /docs/report-entries/
+      - title: "Random Parameters"
+        url: /docs/random-parameters/
       - title: "Range Sources"
         url: /docs/range-sources/
       - title: "Retrying Failing Tests"

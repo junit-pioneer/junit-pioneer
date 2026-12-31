@@ -1,0 +1,137 @@
+:page-title: Random Parameters via @Random
+:page-description: The JUnit 5 (Jupiter) extension `@Random` provides random data for tests
+:xp-demo-dir: ../src/demo/java
+:demo: {xp-demo-dir}/org/junitpioneer/jupiter/random
+:demo-java: {demo}/RandomDemo.java
+:demo-employee: {demo}/Employee.java
+
+When unit testing services, a lot of code bases often have utility classes for creating non-empty instances of DTOs.
+For the sake of clarity, let's say we have a class `Employee`, that contains data about employees and a service called `EmployeeService` we want to unit test.
+Our test could look something like this:
+
+[source,java,indent=0]
+----
+include::{demo-java}[tag=employee_service_test_with_utils]
+----
+
+`DataUtils` is used to create a mock `Employee`.
+This works, but you have to write and maintain `DataUtils` yourself.
+
+You can use `@Random` to inject mock data into your tests instead!
+
+By default, new values are generated in each test run, but you can always <<Reproducible Values, reproduce them>>.
+With `@Random` you don't need to have a `DataUtils`.
+
+== How To Use
+
+`@Random` can inject a lot of things into your test:
+
+ - byte, boolean, int, double, char, float, long, short
+ - String, BigDecimal, BigInteger
+ - enums
+ - even (most) complex objects!
+
+[source,java,indent=0]
+----
+include::{demo-java}[tag=random_basic_use]
+----
+
+The `Employee` class needs to have `public` setters or an all-args `public` constructor.
+If there are multiple such constructors, the one with the fewest parameters is used.
+Inherited fields are set if they have a `public` setter or are part of the constructor.
+If classes refer to each other, e.g. `Employee` has a `Department` which has an `Employee` as its manager, then `@Random` does not generate the inner reference (the manager).
+It is `null`, unless the class itself initializes it.
+
+Often, truly random data is not useful.
+For example, it might not make sense to test `isCloseToRetirement()` with an `Employee` supplied via `@Random`.
+Unfortunately, edge-cases need to be tested differently.
+You can still let `@Random` set up your parameter and use a setter in your test.
+
+[source,java,indent=0]
+----
+include::{demo-java}[tag=random_with_setter]
+----
+
+Setting fields to random values might lead to silly results.
+E.g.: a random number could be: 21522, 2 or 167.
+These values don't really make sense when testing with someone's age.
+That's why Pioneer has an optional dependency on the https://mvnrepository.com/artifact/jakarta.validation/jakarta.validation-api/3.1.0[Jakarta Validation API].
+So, if the `Employee` class from our earlier example looks like this:
+
+[source,java,indent=0]
+----
+include::{demo-employee}[tag=employee]
+----
+
+Then `@Random` will generate a number between 18 and 70 (both inclusive).
+
+The full list of types and validation annotations they support out-of-the-box:
+
+[cols="1,1"]
+|===
+| Type | Supported annotations
+
+| `int`, `long`, `short`, `double`, `float`, `byte`, `char`, `BigDecimal`, `BigInteger`
+| `@Min`, `@Max`, `@Positive`, `@PositiveOrZero`, `@Negative`, `@NegativeOrZero`
+
+| `boolean`
+| `@AssertTrue`, `@AssertFalse`
+
+| `String`
+| `@Size`
+|===
+
+If there are no constraints, a `char` is a lowercase letter (a-z), but constraints can also allow other characters.
+If a constraint is repeated, all of them apply.
+
+== `String` generation
+
+By default, Pioneer will generate a `String` between 3 and 10 characters.
+If only the `min` attribute of `@Size` is set, the `String` will be at most 10 characters longer than that.
+It will use English alphanumerical characters (A-Z, a-z, 0-9).
+
+== Reproducible Values
+
+`@Random` generates all values from a https://en.wikipedia.org/wiki/Random_seed[seed].
+If you don't set a seed, Pioneer generates a new base seed for each test run.
+The seed of each parameter is derived from the base seed, the test, and the position of the parameter.
+This means that parameters with the same type are generated independently of each other, and that a single base seed is enough to reproduce all of them, regardless of which tests are executed and in what order.
+Each invocation of a repeated or parameterized test also has its own seeds.
+Different seeds can still lead to the same value, especially for types with few values like `boolean`.
+If your build tool runs the tests in multiple JVMs, each of them generates its own base seed.
+
+If a base seed was generated, each test that uses it publishes it as a https://junit-pioneer.org/docs/report-entries[report entry] with the key `org.junitpioneer.jupiter.random.seed`.
+If the test fails, the base seed is also added to the exception as a suppressed exception, so you can find it in the stack trace:
+
+[source]
+----
+Suppressed: org.junitpioneer.jupiter.random.RandomSeedResolver$GeneratedSeedInfo: Random values were generated with the seed 8123. To reproduce them, annotate the test class with @Random.Seed(8123L) or set the configuration parameter org.junitpioneer.jupiter.random.seed=8123.
+----
+
+To reproduce the values, set the base seed in one of these ways:
+
+ - For the whole test run, set the `org.junitpioneer.jupiter.random.seed` https://docs.junit.org/current/overview.html#running-tests-config-params[configuration parameter].
+ - For a test class (including its nested classes) or a test method, use `@Random.Seed`.
+
+For example, add this to `junit-platform.properties`:
+
+[source,properties]
+----
+org.junitpioneer.jupiter.random.seed=8123
+----
+
+Generated seeds are usually too large for an `int`, so add an `L` when using them in an annotation: `@Random.Seed(-1320651297104567148L)`.
+To set the base seed for constructor parameters, use `@Random.Seed` on the class instead of a method.
+
+You can also use `@Random(seed = ...)` to set the seed of a single parameter.
+That seed is used as is, so parameters with the same type and seed get the same value.
+The value `0` means that no seed is set.
+
+[source,java,indent=0]
+----
+include::{demo-java}[tag=random_with_seed]
+----
+
+The most specific seed is used: first the parameter's, then the method's, then the class', then the enclosing classes', and finally the configuration parameter.
+
+NOTE: Renaming or moving a test class or method, or changing the method's parameters, changes the derived values, even if the base seed is the same.
