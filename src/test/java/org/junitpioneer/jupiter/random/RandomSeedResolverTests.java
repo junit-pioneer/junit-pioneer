@@ -170,9 +170,11 @@ class RandomSeedResolverTests {
 		@Test
 		@DisplayName("should not be reported")
 		void isNotReported() {
-			assertThat(entries(run(Unseeded.class, "42"), SEED_CONFIGURATION_PARAMETER)).isEmpty();
-			assertThat(entries(run(SeededClass.class), SEED_CONFIGURATION_PARAMETER)).isEmpty();
-			assertThat(entries(run(SeededParameters.class), SEED_CONFIGURATION_PARAMETER)).isEmpty();
+			for (ExecutionResults results : List
+					.of(run(Unseeded.class, "42"), run(SeededClass.class), run(SeededParameters.class))) {
+				assertThat(values(results)).isNotEmpty();
+				assertThat(entries(results, SEED_CONFIGURATION_PARAMETER)).isEmpty();
+			}
 			assertThat(singleThrowable(run(Failing.class, "42"), TestExecutionResult.Status.FAILED).getSuppressed())
 					.isEmpty();
 		}
