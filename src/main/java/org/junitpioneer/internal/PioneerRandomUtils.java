@@ -37,7 +37,7 @@ public class PioneerRandomUtils {
 	 * Compares the exact values, unlike the comparison operators, which round the {@code long} first.
 	 */
 	public static int compare(double floatingPoint, long number) {
-		return new BigDecimal(floatingPoint).compareTo(BigDecimal.valueOf(number));
+		return new BigDecimal(floatingPoint).compareTo(BigDecimal.valueOf(number)); //NOSONAR BigDecimal.valueOf(double) is not exact
 	}
 
 	public static String randomAlphanumericCharacter(RandomGenerator rng) {
